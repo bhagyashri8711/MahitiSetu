@@ -1,0 +1,255 @@
+const Complaint = require('../models/Complaint');
+const Project = require('../models/Project');
+const AuditLog = require('../models/AuditLog');
+const { sendResponse } = require('../utils/apiResponse');
+
+// Helper: Generate unique Grievance Tracking ID
+const generateTrackingId = () => {
+  const year = new Date().getFullYear();
+  const randomPart = Math.random().toString(36).substring(2, 7).toUpperCase();
+  const timestamp = Date.now().toString().slice(-4);
+  return `MS-${year}-${randomPart}${timestamp}`;
+};
+
+// @desc    File a new citizen complaint with evidence photos/documents
+// @route   POST /api/complaints
+// @access  Public / Citizen
+const fileComplaint = async (req, res, next) => {
+  try {
+    const {
+      projectId,
+      departmentId,
+      citizenName,
+      citizenEmail,
+      citizenPhone,
+      isAnonymous,
+      category,
+      subject,
+      description,
+      latitude,
+      longitude,
+      landmark,
+      district,
+    } = req.body;
+
+    // Verify project exists
+    const project = await Project.findById(projectId);
+    if (!project) {
+      return sendResponse(res, 404, 'Associated public project not found');
+    }
+
+    const trackingId = generateTrackingId();
+
+    // Parse uploaded evidence files (Cloudinary or buffer)
+    const evidenceFiles = [];
+    if (req.files && req.files.length > 0) {
+      req.files.forEach((file) => {
+        evidenceFiles.push({
+          fileUrl: file.path || file.secure_url || (file.buffer ? 'data:image/jpeg;base64,' + file.buffer.toString('base64') : ''),
+          fileType: file.mimetype && file.mimetype.includes('pdf') ? 'document' : 'image',
+          publicId: file.filename || file.public_id || '',
+        });
+      });
+    }
+
+    const complaint = await Complaint.create({
+      trackingId,
+      project: projectId,
+      department: departmentId || project.department,
+      citizen: req.user ? req.user._id : null,
+      citizenContact: {
+        name: isAnonymous === 'true' || isAnonymous === true ? 'Anonymous Citizen' : citizenName || 'Citizen',
+        email: citizenEmail,
+        phone: citizenPhone,
+        isAnonymous: isAnonymous === 'true' || isAnonymous === true,
+      },
+      category,
+      subject,
+      description,
+      locationGeo: {
+        latitude: latitude ? parseFloat(latitude) : undefined,
+        longitude: longitude ? parseFloat(longitude) : undefined,
+        landmark,
+        district: district || project.location?.district,
+      },
+      evidence: evidenceFiles,
+      status: 'Submitted',
+      statusHistory: [
+        {
+          status: 'Submitted',
+          comment: 'Grievance submitted by citizen via MahitiSetu portal.',
+          timestamp: new Date(),
+        },
+      ],
+    });
+
+    // Record Audit Log
+    await AuditLog.create({
+      performedBy: req.user ? req.user._id : null,
+      action: 'SUBMIT_COMPLAINT',
+      entityType: 'Complaint',
+      entityId: complaint._id,
+      changes: { trackingId, category, projectId },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+
+    return sendResponse(
+      res,
+      201,
+      'Complaint submitted successfully. Please save your Tracking ID to monitor resolution progress.',
+      {
+        trackingId: complaint.trackingId,
+        status: complaint.status,
+        submittedAt: complaint.createdAt,
+        evidenceCount: evidenceFiles.length,
+      }
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Track complaint status by Tracking ID
+// @route   GET /api/complaints/track/:trackingId
+// @access  Public
+const trackComplaint = async (req, res, next) => {
+  try {
+    const { trackingId } = req.params;
+
+    const complaint = await Complaint.findOne({ trackingId: trackingId.toUpperCase() })
+      .populate('project', 'title projectCode location status sanctionedBudget spentBudget')
+      .populate('department', 'name code ministry')
+      .populate('assignedOfficer', 'name designation')
+      .populate('statusHistory.updatedBy', 'name designation');
+
+    if (!complaint) {
+      return sendResponse(
+        res,
+        404,
+        `No grievance record found with tracking ID: ${trackingId}. Please verify your reference number.`
+      );
+    }
+
+    // Sanitize citizen contact if anonymous
+    const complaintData = complaint.toObject();
+    if (complaintData.citizenContact?.isAnonymous) {
+      delete complaintData.citizenContact.email;
+      delete complaintData.citizenContact.phone;
+    }
+
+    return sendResponse(res, 200, 'Complaint details retrieved successfully', complaintData);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get all complaints (Official / Admin filtered)
+// @route   GET /api/complaints
+// @access  Private (Official / Admin)
+const getComplaints = async (req, res, next) => {
+  try {
+    const { status, category, priority, department, projectId, page = 1, limit = 10 } = req.query;
+
+    const query = {};
+
+    if (status) query.status = status;
+    if (category) query.category = category;
+    if (priority) query.priority = priority;
+    if (projectId) query.project = projectId;
+
+    // Restrict department officers to their own department if not superadmin
+    if (req.user.role === 'official' && req.user.department) {
+      query.department = req.user.department;
+    } else if (department) {
+      query.department = department;
+    }
+
+    const pageNum = parseInt(page, 10);
+    const limitNum = parseInt(limit, 10);
+    const skip = (pageNum - 1) * limitNum;
+
+    const total = await Complaint.countDocuments(query);
+    const complaints = await Complaint.find(query)
+      .populate('project', 'title projectCode location')
+      .populate('department', 'name code')
+      .populate('assignedOfficer', 'name designation')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limitNum);
+
+    return sendResponse(
+      res,
+      200,
+      'Complaints retrieved successfully',
+      complaints,
+      {
+        total,
+        page: pageNum,
+        pages: Math.ceil(total / limitNum),
+      }
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Update complaint status, assign officer, or file investigation findings
+// @route   PUT /api/complaints/:id/status
+// @access  Private (Official / Admin)
+const updateComplaintStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { status, comment, assignedOfficer, priority, investigationFindings, actionTaken, reportDocumentUrl } = req.body;
+
+    const complaint = await Complaint.findById(id);
+    if (!complaint) {
+      return sendResponse(res, 404, 'Complaint not found');
+    }
+
+    if (status) complaint.status = status;
+    if (priority) complaint.priority = priority;
+    if (assignedOfficer) complaint.assignedOfficer = assignedOfficer;
+
+    if (investigationFindings || actionTaken) {
+      complaint.investigationReport = {
+        findings: investigationFindings || complaint.investigationReport?.findings,
+        actionTaken: actionTaken || complaint.investigationReport?.actionTaken,
+        reportDocumentUrl: reportDocumentUrl || complaint.investigationReport?.reportDocumentUrl,
+        resolutionDate: status === 'Resolved' ? new Date() : complaint.investigationReport?.resolutionDate,
+      };
+    }
+
+    // Append to status history
+    complaint.statusHistory.push({
+      status: status || complaint.status,
+      comment: comment || `Status updated to ${status}`,
+      updatedBy: req.user._id,
+      timestamp: new Date(),
+    });
+
+    await complaint.save();
+
+    // Record Audit Log
+    await AuditLog.create({
+      performedBy: req.user._id,
+      action: status === 'Resolved' ? 'RESOLVE_COMPLAINT' : 'UPDATE_COMPLAINT_STATUS',
+      entityType: 'Complaint',
+      entityId: complaint._id,
+      changes: { newStatus: status, comment },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+
+    return sendResponse(res, 200, 'Complaint updated successfully', complaint);
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  fileComplaint,
+  trackComplaint,
+  getComplaints,
+  updateComplaintStatus,
+};

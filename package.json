@@ -1,0 +1,30 @@
+{
+  "name": "mahitsetu",
+  "version": "1.0.0",
+  "description": "MahitiSetu - Centralized Government Fund & Public Project Transparency Platform",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "install:all": "npm install --prefix backend && npm install --prefix frontend",
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "build:frontend": "npm run build --prefix frontend",
+    "start:backend": "npm start --prefix backend"
+  },
+  "keywords": [
+    "transparency",
+    "digital-india",
+    "rti",
+    "public-audit",
+    "react",
+    "nodejs",
+    "mongodb-atlas",
+    "cloudinary",
+    "vercel"
+  ],
+  "author": "MahitiSetu Development Team",
+  "license": "MIT"
+}

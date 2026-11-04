@@ -34,3 +34,4 @@ const StatCard = ({ icon: Icon, label, value, subtext, color = 'var(--primary)' 
 };
 
 export default StatCard;
+

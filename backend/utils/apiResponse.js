@@ -11,3 +11,4 @@ const sendResponse = (res, statusCode, message, data = null, meta = null) => {
 };
 
 module.exports = { sendResponse };
+

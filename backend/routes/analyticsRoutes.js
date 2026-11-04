@@ -7,3 +7,4 @@ const router = express.Router();
 router.get('/transparency', getTransparencyOverview);
 
 module.exports = router;
+

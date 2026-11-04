@@ -27,3 +27,4 @@ export const complaintService = {
     return response.data;
   },
 };
+

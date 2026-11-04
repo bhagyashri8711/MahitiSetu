@@ -170,3 +170,4 @@ const projectSchema = new mongoose.Schema(
 projectSchema.index({ title: 'text', description: 'text', projectCode: 'text', 'location.district': 1 });
 
 module.exports = mongoose.model('Project', projectSchema);
+

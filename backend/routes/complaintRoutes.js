@@ -35,3 +35,4 @@ router.get('/', protect, authorize('official', 'admin', 'auditor'), getComplaint
 router.put('/:id/status', protect, authorize('official', 'admin'), updateComplaintStatus);
 
 module.exports = router;
+

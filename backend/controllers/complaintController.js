@@ -253,3 +253,4 @@ module.exports = {
   getComplaints,
   updateComplaintStatus,
 };
+

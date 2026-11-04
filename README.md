@@ -281,3 +281,4 @@ Both the frontend and backend are pre-configured with dedicated `vercel.json` co
 ## 📜 License & Compliance
 
 MahitiSetu is developed in alignment with open government data principles and the **Right to Information (RTI)** framework to encourage civic participation and public integrity.
+

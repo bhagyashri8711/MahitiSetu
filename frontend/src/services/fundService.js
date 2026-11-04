@@ -19,3 +19,4 @@ export const fundService = {
     return response.data;
   },
 };
+

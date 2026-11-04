@@ -7,21 +7,26 @@ const connectDB = async () => {
     return cachedConnection;
   }
 
+  const mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/mahitsetu';
+
+  if (!process.env.MONGO_URI) {
+    console.warn('\n⚠️  [Database Notice] MONGO_URI is not set in backend/.env.');
+    console.warn('👉  Attempting local MongoDB connection at: mongodb://127.0.0.1:27017/mahitsetu');
+    console.warn('👉  To use MongoDB Atlas, paste your connection string into backend/.env (e.g. MONGO_URI=mongodb+srv://...)\n');
+  }
+
   try {
-    const conn = await mongoose.connect(process.env.MONGO_URI, {
+    const conn = await mongoose.connect(mongoUri, {
       serverSelectionTimeoutMS: 5000,
       autoIndex: process.env.NODE_ENV !== 'production',
     });
     cachedConnection = conn;
-    console.log(`[Database] MongoDB Atlas Connected: ${conn.connection.host}`);
+    console.log(`✅ [Database] MongoDB Connected: ${conn.connection.host}`);
     return conn;
   } catch (error) {
-    console.error(`[Database Error] Connection failed: ${error.message}`);
-    // Only exit in standalone node execution; in serverless, throw so it can be handled
-    if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
-      process.exit(1);
-    }
-    throw error;
+    console.error(`❌ [Database Error] Could not connect to MongoDB (${mongoUri}): ${error.message}`);
+    console.error('💡 [Tip] If using MongoDB Atlas, verify your network IP whitelist (0.0.0.0/0) and credentials in backend/.env.\n');
+    return null;
   }
 };
 

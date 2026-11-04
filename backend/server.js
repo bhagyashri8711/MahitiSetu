@@ -3,6 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const dotenv = require('dotenv');
+const mongoose = require('mongoose');
 const connectDB = require('./config/db');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 
@@ -32,11 +33,11 @@ app.use(express.urlencoded({ extended: true }));
 
 // Ensure DB is connected for requests
 app.use(async (req, res, next) => {
-  if (process.env.MONGO_URI) {
+  if (mongoose.connection.readyState !== 1) {
     try {
       await connectDB();
     } catch (err) {
-      console.error('[Database Middleware] Connection error:', err.message);
+      // Handled in connectDB
     }
   }
   next();
@@ -44,9 +45,11 @@ app.use(async (req, res, next) => {
 
 // API Health Check
 app.get('/api/health', (req, res) => {
+  const isDbConnected = mongoose.connection.readyState === 1;
   res.status(200).json({
     status: 'online',
     service: 'MahitiSetu Government Fund & Project Transparency API',
+    database: isDbConnected ? 'connected' : 'disconnected (configure MONGO_URI in backend/.env)',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
   });
@@ -66,16 +69,26 @@ app.use(errorHandler);
 // Standalone execution for local development
 if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
   const PORT = process.env.PORT || 5000;
-  connectDB().then(() => {
-    app.listen(PORT, () => {
+  
+  // Attempt DB connection and start listening
+  connectDB().finally(() => {
+    const server = app.listen(PORT, () => {
       console.log(`=======================================================`);
-      console.log(`  MahitiSetu Backend API Server Running on port ${PORT}`);
-      console.log(`  Environment: ${process.env.NODE_ENV || 'development'}`);
-      console.log(`  API Health:  http://localhost:${PORT}/api/health`);
+      console.log(`  🏛️  MahitiSetu Backend Server Online`);
+      console.log(`  🚀 Port:        http://localhost:${PORT}`);
+      console.log(`  🩺 Health:      http://localhost:${PORT}/api/health`);
+      console.log(`  📂 Environment: ${process.env.NODE_ENV || 'development'}`);
       console.log(`=======================================================`);
     });
-  }).catch((err) => {
-    console.error('Failed to start server:', err.message);
+
+    server.on('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        console.error(`\n⚠️  Port ${PORT} is currently in use by another running process.`);
+        console.error(`👉  Change PORT in backend/.env (e.g. PORT=5001) or stop the process using port ${PORT}.\n`);
+      } else {
+        console.error('Server error:', err.message);
+      }
+    });
   });
 }
 

@@ -43,6 +43,43 @@ app.use(async (req, res, next) => {
   next();
 });
 
+// Root API Welcome & Endpoint Navigator
+app.get('/', (req, res) => {
+  const isDbConnected = mongoose.connection.readyState === 1;
+  res.status(200).json({
+    service: '🏛️ MahitiSetu API - Government Fund & Public Project Transparency Portal',
+    version: '1.0.0',
+    status: 'online',
+    database: isDbConnected ? 'connected' : 'disconnected (configure MONGO_URI in backend/.env)',
+    endpoints: {
+      health: 'GET /api/health',
+      auth: {
+        register: 'POST /api/auth/register',
+        login: 'POST /api/auth/login',
+        me: 'GET /api/auth/me',
+      },
+      projects: {
+        list: 'GET /api/projects',
+        detail: 'GET /api/projects/:id',
+        create: 'POST /api/projects',
+      },
+      complaints: {
+        file: 'POST /api/complaints',
+        track: 'GET /api/complaints/track/:trackingId',
+        list: 'GET /api/complaints',
+      },
+      funds: {
+        list: 'GET /api/funds',
+        disburse: 'POST /api/funds/disburse',
+      },
+      analytics: {
+        transparency: 'GET /api/analytics/transparency',
+      },
+    },
+    clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  });
+});
+
 // API Health Check
 app.get('/api/health', (req, res) => {
   const isDbConnected = mongoose.connection.readyState === 1;

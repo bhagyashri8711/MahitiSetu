@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 1100" width="100%" height="100%" style="background:#ffffff; font-family:'Plus Jakarta Sans', Arial, sans-serif;">
+  <style>
+    .title { font-size: 20px; font-weight: 800; fill: #0f172a; text-anchor: middle; letter-spacing: 0.5px; }
+    .subtitle { font-size: 13px; font-weight: 600; fill: #334155; text-anchor: middle; }
+    .heading { font-size: 14px; font-weight: 700; fill: #1e293b; }
+    .label { font-size: 12px; font-weight: 600; fill: #475569; }
+    .value { font-size: 12px; font-weight: 700; fill: #0f172a; }
+    .table-hdr { font-size: 11px; font-weight: 700; fill: #ffffff; }
+    .table-cell { font-size: 11px; fill: #1e293b; }
+    .badge-fail { fill: #dc2626; font-weight: 700; }
+    .badge-pass { fill: #16a34a; font-weight: 700; }
+  </style>
+
+  <!-- Document Border -->
+  <rect x="25" y="25" width="800" height="1050" fill="#ffffff" stroke="#94a3b8" stroke-width="2" rx="4"/>
+  <rect x="33" y="33" width="784" height="1034" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" rx="2"/>
+
+  <!-- Watermark -->
+  <g opacity="0.04" transform="translate(425, 550) rotate(-35)">
+    <text font-size="78" font-weight="900" fill="#0f172a" text-anchor="middle">GOVT OF KARNATAKA</text>
+    <text y="70" font-size="46" font-weight="800" fill="#0f172a" text-anchor="middle">OFFICIAL AUDIT REPORT</text>
+  </g>
+
+  <!-- Header & Emblem -->
+  <g transform="translate(425, 65)">
+    <!-- Government Emblem Graphic -->
+    <circle cx="0" cy="15" r="28" fill="#f8fafc" stroke="#0284c7" stroke-width="2"/>
+    <path d="M-12 18 L0 6 L12 18 L8 28 L-8 28 Z" fill="#0284c7"/>
+    <circle cx="0" cy="18" r="4" fill="#ffffff"/>
+
+    <text y="60" class="title">GOVERNMENT OF KARNATAKA</text>
+    <text y="80" class="subtitle">PUBLIC WORKS, PORTS &amp; INLAND WATER TRANSPORT DEPARTMENT</text>
+    <text y="98" style="font-size:12px; fill:#64748b; text-anchor:middle; font-weight:600;">QUALITY CONTROL &amp; VIGILANCE CELL • BELAGAVI DIVISION</text>
+    <line x1="-360" y1="112" x2="360" y2="112" stroke="#0284c7" stroke-width="2.5"/>
+    <line x1="-360" y1="116" x2="360" y2="116" stroke="#94a3b8" stroke-width="0.8"/>
+  </g>
+
+  <!-- Metadata Bar -->
+  <rect x="50" y="200" width="750" height="70" fill="#f8fafc" stroke="#e2e8f0" rx="4"/>
+  <text x="65" y="222" class="label">INSPECTION REPORT NO:</text>
+  <text x="235" y="222" class="value">KA-PWD-BLG/QC-AUDIT/2026/089</text>
+  <text x="520" y="222" class="label">DATE OF INSPECTION:</text>
+  <text x="655" y="222" class="value">08-OCT-2026</text>
+
+  <text x="65" y="252" class="label">PROJECT CODE &amp; NAME:</text>
+  <text x="235" y="252" class="value">KA-PRJ-2026-BEL01 • Belagavi Smart Ring Road Expansion</text>
+  <text x="520" y="252" class="label">DISTRICT / TALUKA:</text>
+  <text x="655" y="252" class="value">Belagavi / Belagavi</text>
+
+  <!-- Technical Verification Details -->
+  <text x="50" y="305" class="heading">1. SITE AUDIT &amp; CORE LAB TEST FINDINGS</text>
+  <rect x="50" y="320" width="750" height="180" fill="#ffffff" stroke="#cbd5e1" rx="4"/>
+  <!-- Table Header -->
+  <rect x="50" y="320" width="750" height="32" fill="#0f172a" rx="4"/>
+  <text x="65" y="341" class="table-hdr">SAMPLE ID</text>
+  <text x="160" y="341" class="table-hdr">LOCATION (CHAINAGE)</text>
+  <text x="320" y="341" class="table-hdr">TEST PARAMETER</text>
+  <text x="490" y="341" class="table-hdr">TEST RESULT</text>
+  <text x="620" y="341" class="table-hdr">SPECIFIED (IRC)</text>
+  <text x="735" y="341" class="table-hdr">STATUS</text>
+
+  <!-- Row 1 -->
+  <line x1="50" y1="388" x2="800" y2="388" stroke="#f1f5f9"/>
+  <text x="65" y="375" class="table-cell" font-weight="700">CS-BEL-01</text>
+  <text x="160" y="375" class="table-cell">KM 14.200 (Khanapur Rd)</text>
+  <text x="320" y="375" class="table-cell">Bitumen Binder Content</text>
+  <text x="490" y="375" class="table-cell" font-weight="700">3.85%</text>
+  <text x="620" y="375" class="table-cell">5.20% (Min)</text>
+  <text x="735" y="375" class="table-cell badge-fail">NON-COMPLIANT</text>
+
+  <!-- Row 2 -->
+  <line x1="50" y1="426" x2="800" y2="426" stroke="#f1f5f9"/>
+  <text x="65" y="413" class="table-cell" font-weight="700">CS-BEL-02</text>
+  <text x="160" y="413" class="table-cell">KM 15.650 (Chennamma Jct)</text>
+  <text x="320" y="413" class="table-cell">Compacted Layer Thickness</text>
+  <text x="490" y="413" class="table-cell" font-weight="700">32 mm</text>
+  <text x="620" y="413" class="table-cell">50 mm (Sanctioned)</text>
+  <text x="735" y="413" class="table-cell badge-fail">DEFICIT (-18mm)</text>
+
+  <!-- Row 3 -->
+  <line x1="50" y1="464" x2="800" y2="464" stroke="#f1f5f9"/>
+  <text x="65" y="451" class="table-cell" font-weight="700">CS-BEL-03</text>
+  <text x="160" y="451" class="table-cell">KM 18.100 (Bypass Overpass)</text>
+  <text x="320" y="451" class="table-cell">Concrete M-35 Cube Strength</text>
+  <text x="490" y="451" class="table-cell" font-weight="700">37.4 N/mm²</text>
+  <text x="620" y="451" class="table-cell">&gt;= 35.0 N/mm²</text>
+  <text x="735" y="451" class="table-cell badge-pass">COMPLIANT</text>
+
+  <!-- Section 2: Inquiry Findings -->
+  <text x="50" y="535" class="heading">2. EXECUTIVE INQUIRY &amp; VERIFICATION FINDINGS</text>
+  <rect x="50" y="550" width="750" height="140" fill="#f8fafc" stroke="#e2e8f0" rx="4"/>
+  <text x="65" y="575" style="font-size:12px; fill:#334155; line-height:1.6;">
+    <tspan x="65" dy="0">Following public grievance report MS-2026-BEL-01 filed by citizen inspectors of Belagavi District,</tspan>
+    <tspan x="65" dy="22">a joint field verification was carried out with the Quality Control Division, PWD Belagavi.</tspan>
+    <tspan x="65" dy="22">Core samples tested at Government Engineering College Testing Center established prima-facie non-compliance</tspan>
+    <tspan x="65" dy="22">in bituminous binder content and uneven sub-base compaction between KM 14.200 and KM 16.000.</tspan>
+  </text>
+
+  <!-- Section 3: Official Order & Penalty -->
+  <text x="50" y="725" class="heading">3. ADMINISTRATIVE ACTION &amp; RECTIFICATION ORDER</text>
+  <rect x="50" y="740" width="750" height="130" fill="#fef2f2" stroke="#fecaca" rx="4"/>
+  <text x="65" y="765" style="font-size:12px; fill:#991b1b; font-weight:600;">
+    <tspan x="65" dy="0">1. A financial penalty of ₹ 3,75,000 (Rupees Three Lakhs Seventy Five Thousand) is levied on the contractor.</tspan>
+    <tspan x="65" dy="22">2. Contractor M/s Kalyan Karnataka Infra Ltd is directed to cold-mill the 1.8 KM defective bituminous layer</tspan>
+    <tspan x="65" dy="22">   and re-lay 50mm Bituminous Concrete at their own financial liability within 21 calendar days.</tspan>
+    <tspan x="65" dy="22">3. Milestone Payment Release No. 3 is FROZEN until completion of re-audit certification.</tspan>
+  </text>
+
+  <!-- Signatures and Official Seals -->
+  <g transform="translate(50, 920)">
+    <!-- Government Official Stamp -->
+    <g transform="translate(140, 45)">
+      <circle cx="0" cy="0" r="48" fill="none" stroke="#0284c7" stroke-width="2" stroke-dasharray="6,3"/>
+      <circle cx="0" cy="0" r="42" fill="none" stroke="#0284c7" stroke-width="1"/>
+      <text y="-20" font-size="8" font-weight="800" fill="#0284c7" text-anchor="middle">GOVERNMENT OF KARNATAKA</text>
+      <text y="-4" font-size="9" font-weight="900" fill="#0284c7" text-anchor="middle">QUALITY CONTROL CELL</text>
+      <text y="12" font-size="8" font-weight="700" fill="#0284c7" text-anchor="middle">PWD BELAGAVI</text>
+      <text y="25" font-size="7" font-weight="700" fill="#0284c7" text-anchor="middle">★ VERIFIED &amp; CERTIFIED ★</text>
+    </g>
+
+    <!-- Officer 1 -->
+    <g transform="translate(380, 50)">
+      <path d="M-40 0 C-20 -15, 0 10, 30 -5 C45 -12, 60 5, 80 0" fill="none" stroke="#0f172a" stroke-width="2"/>
+      <text x="20" y="25" class="value" text-anchor="middle">Er. C. M. Patil</text>
+      <text x="20" y="40" class="label" text-anchor="middle">Assistant Executive Engineer (QC)</text>
+      <text x="20" y="55" class="label" text-anchor="middle">Belagavi Sub-Division, PWD</text>
+    </g>
+
+    <!-- Officer 2 -->
+    <g transform="translate(640, 50)">
+      <path d="M-45 -5 C-15 15, 10 -20, 40 5 C60 18, 75 -8, 90 2" fill="none" stroke="#0f172a" stroke-width="2"/>
+      <text x="25" y="25" class="value" text-anchor="middle">Er. Basavaraj Patil</text>
+      <text x="25" y="40" class="value" text-anchor="middle" fill="#0284c7">Executive Engineer</text>
+      <text x="25" y="55" class="label" text-anchor="middle">PWD Division, Belagavi, Karnataka</text>
+    </g>
+  </g>
+
+  <!-- Document Security Hash Footer -->
+  <line x1="50" y1="1045" x2="800" y2="1045" stroke="#e2e8f0"/>
+  <text x="50" y="1062" style="font-size:10px; fill:#94a3b8;">
+    DIGITALLY VERIFIED VIA MAHITISETU PUBLIC REPOSITORY • HASH: 8B4F92A7C10E • BELAGAVI DISTRICT REVENUE RECORDS
+  </text>
+</svg>
+

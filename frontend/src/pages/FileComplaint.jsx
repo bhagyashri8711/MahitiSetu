@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { AlertCircle, Upload, MapPin, CheckCircle2, Shield, Copy } from 'lucide-react';
 import { complaintService } from '../services/complaintService';
 import { projectService } from '../services/projectService';
+import { dummyProjects, STATE_DISTRICTS } from '../data/dummyData';
 import { useAuth } from '../context/AuthContext';
 
 const FileComplaint = () => {
@@ -10,17 +11,19 @@ const FileComplaint = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const [projects, setProjects] = useState([]);
-  const [projectId, setProjectId] = useState(searchParams.get('projectId') || '');
-  const [category, setCategory] = useState('Ghost Work (Work Only on Paper)');
+  const [projects, setProjects] = useState(dummyProjects);
+  const [projectId, setProjectId] = useState(searchParams.get('projectId') || dummyProjects[0]._id);
+  const [category, setCategory] = useState('Substandard Material Used');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
+  const [selectedState, setSelectedState] = useState('Karnataka');
+  const [selectedDistrict, setSelectedDistrict] = useState('Belagavi');
   const [citizenName, setCitizenName] = useState(user ? user.name : '');
   const [citizenEmail, setCitizenEmail] = useState(user ? user.email : '');
   const [citizenPhone, setCitizenPhone] = useState(user ? user.phone : '');
   const [isAnonymous, setIsAnonymous] = useState(false);
-  const [latitude, setLatitude] = useState('');
-  const [longitude, setLongitude] = useState('');
+  const [latitude, setLatitude] = useState('15.8497');
+  const [longitude, setLongitude] = useState('74.4977');
   const [landmark, setLandmark] = useState('');
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -152,6 +155,44 @@ const FileComplaint = () => {
       )}
 
       <form onSubmit={handleSubmit} className="card">
+        {/* State and District Selector */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.25rem' }}>
+          <div>
+            <label className="form-label" style={{ fontWeight: 700 }}>Select State *</label>
+            <select
+              className="form-control"
+              value={selectedState}
+              onChange={(e) => {
+                const s = e.target.value;
+                setSelectedState(s);
+                const firstDist = STATE_DISTRICTS[s]?.[0] || '';
+                setSelectedDistrict(firstDist);
+              }}
+            >
+              {Object.keys(STATE_DISTRICTS).map((st) => (
+                <option key={st} value={st}>
+                  {st === 'Karnataka' ? '⭐ Karnataka (Featured)' : st}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="form-label" style={{ fontWeight: 700 }}>Select District *</label>
+            <select
+              className="form-control"
+              value={selectedDistrict}
+              onChange={(e) => setSelectedDistrict(e.target.value)}
+            >
+              {(STATE_DISTRICTS[selectedState] || []).map((d) => (
+                <option key={d} value={d}>
+                  {d === 'Belagavi' ? '📍 Belagavi (Belgaum)' : d}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
         {/* Project Selector */}
         <div className="form-group">
           <label className="form-label">Associated Public Development Project *</label>
@@ -159,7 +200,7 @@ const FileComplaint = () => {
             <option value="">-- Select Project from Registry --</option>
             {projects.map((p) => (
               <option key={p._id} value={p._id}>
-                [{p.projectCode}] {p.title} ({p.location?.district})
+                [{p.projectCode}] {p.title} ({p.location?.district}, {p.location?.state})
               </option>
             ))}
           </select>

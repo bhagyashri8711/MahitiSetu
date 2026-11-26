@@ -4,12 +4,14 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const dotenv = require('dotenv');
 const mongoose = require('mongoose');
+const path = require('path');
 const connectDB = require('./config/db');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 
 // Route imports
 const authRoutes = require('./routes/authRoutes');
 const projectRoutes = require('./routes/projectRoutes');
+const departmentRoutes = require('./routes/departmentRoutes');
 const complaintRoutes = require('./routes/complaintRoutes');
 const fundRoutes = require('./routes/fundRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
@@ -31,15 +33,12 @@ app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Ensure DB is connected for requests
-app.use(async (req, res, next) => {
-  if (mongoose.connection.readyState !== 1) {
-    try {
-      await connectDB();
-    } catch (err) {
-      // Handled in connectDB
-    }
-  }
+// Serve static document reports and inspection evidence locally
+app.use('/documents', express.static(path.join(__dirname, '../frontend/public/documents')));
+
+// Non-blocking database connection notice
+app.use((req, res, next) => {
+  req.isDbConnected = mongoose.connection.readyState === 1;
   next();
 });
 
@@ -95,6 +94,7 @@ app.get('/api/health', (req, res) => {
 // Mount API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/projects', projectRoutes);
+app.use('/api/departments', departmentRoutes);
 app.use('/api/complaints', complaintRoutes);
 app.use('/api/funds', fundRoutes);
 app.use('/api/analytics', analyticsRoutes);

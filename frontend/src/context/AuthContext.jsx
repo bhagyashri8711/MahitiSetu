@@ -5,8 +5,12 @@ const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem('mahitsetu_user');
-    return savedUser ? JSON.parse(savedUser) : null;
+    try {
+      const savedUser = localStorage.getItem('mahitsetu_user');
+      return savedUser ? JSON.parse(savedUser) : null;
+    } catch (e) {
+      return null;
+    }
   });
   const [loading, setLoading] = useState(true);
 
@@ -14,15 +18,26 @@ export const AuthProvider = ({ children }) => {
     const verifyUser = async () => {
       const token = localStorage.getItem('mahitsetu_token');
       if (token) {
-        try {
-          const res = await authService.getProfile();
-          if (res.data) {
-            setUser(res.data);
-            localStorage.setItem('mahitsetu_user', JSON.stringify(res.data));
+        if (token.startsWith('mock-jwt-token')) {
+          // Local demo token: retain session from localStorage
+          try {
+            const savedUser = localStorage.getItem('mahitsetu_user');
+            if (savedUser) setUser(JSON.parse(savedUser));
+          } catch (e) {}
+        } else {
+          try {
+            const res = await authService.getProfile();
+            if (res.data) {
+              setUser(res.data);
+              localStorage.setItem('mahitsetu_user', JSON.stringify(res.data));
+            }
+          } catch (err) {
+            console.warn('[AuthContext] Backend profile check failed, keeping current user if present.');
+            const savedUser = localStorage.getItem('mahitsetu_user');
+            if (!savedUser) {
+              logout();
+            }
           }
-        } catch (err) {
-          console.error('[AuthContext] Session expired or invalid:', err.message);
-          logout();
         }
       }
       setLoading(false);
@@ -51,4 +66,3 @@ export const AuthProvider = ({ children }) => {
 };
 
 export const useAuth = () => useContext(AuthContext);
-

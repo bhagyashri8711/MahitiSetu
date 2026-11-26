@@ -1,66 +1,181 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck, Search, AlertCircle, BarChart3, LogIn, LogOut, User } from 'lucide-react';
+import {
+  Menu,
+  X,
+  PhoneCall,
+  Vote,
+  LogIn,
+  LogOut,
+  User,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import GovUtilityHeader from './GovUtilityHeader';
+import GovPortalHeader from './GovPortalHeader';
+import GovMarquee from './GovMarquee';
 
-const Navbar = () => {
+const Navbar = ({ onToggleSidebar, isSidebarOpen }) => {
   const { user, logout, isAuthenticated } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
+  const isCitizen = user?.role === 'citizen';
+  const isOfficer = ['official', 'admin', 'auditor'].includes(user?.role);
+
   return (
-    <header style={{ backgroundColor: '#ffffff', borderBottom: '1px solid var(--border-color)', position: 'sticky', top: 0, zIndex: 50 }}>
-      {/* Official Top Gov Banner */}
-      <div style={{ backgroundColor: '#0f172a', color: '#cbd5e1', fontSize: '0.75rem', padding: '0.25rem 0' }}>
-        <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>🏛️ Government Public Transparency & Accountability Portal</span>
-          <span>Digital India Initiative | Right to Information (RTI) Aligned</span>
-        </div>
-      </div>
+    <header style={{ position: 'sticky', top: 0, zIndex: 100, boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}>
+      {/* 1. Official Utility & Accessibility Header */}
+      <GovUtilityHeader />
 
-      <nav className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: '70px' }}>
-        <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ backgroundColor: 'var(--primary-light)', padding: '0.5rem', borderRadius: 'var(--radius-md)', display: 'flex' }}>
-            <ShieldCheck size={28} color="var(--primary)" />
-          </div>
-          <div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--secondary)', letterSpacing: '-0.5px' }}>
-              Mahiti<span style={{ color: 'var(--primary)' }}>Setu</span>
+      {/* 2. Official Portal Identity Header */}
+      <GovPortalHeader />
+
+      {/* 3. Circular Marquee */}
+      <GovMarquee />
+
+      {/* 4. Sleek Portal Strip (Eliminates horizontal scrollbar; primary navigation is on the left sidebar) */}
+      <nav
+        style={{
+          backgroundColor: '#0f294a',
+          color: '#ffffff',
+          borderBottom: '3px solid #ff9933', // Saffron bottom accent band
+        }}
+      >
+        <div
+          className="container"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            height: '46px',
+            gap: '1rem',
+          }}
+        >
+          {/* Left: Mobile Sidebar Toggle + Government Portal Label */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              className="gov-mobile-nav-toggle"
+              aria-label="Toggle Portal Menu"
+              style={{
+                backgroundColor: '#f59e0b',
+                color: '#0f172a',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '0.35rem 0.65rem',
+                fontSize: '0.82rem',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'none',
+                alignItems: 'center',
+                gap: '0.4rem',
+              }}
+            >
+              {isSidebarOpen ? <X size={16} /> : <Menu size={16} />}
+              <span>ಮೆನು • Menu</span>
+            </button>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.84rem' }}>
+              <span style={{ fontWeight: 800, color: '#f59e0b' }}>
+                ಕರ್ನಾಟಕ ಸರ್ಕಾರ
+              </span>
+              <span style={{ color: '#64748b' }}>|</span>
+              <span style={{ color: '#e2e8f0', fontWeight: 600 }}>
+                Government of Karnataka • Citizen Social Audit & Works Verification
+              </span>
             </div>
-            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-              PUBLIC FUND & PROJECT TRANSPARENCY
-            </div>
           </div>
-        </Link>
 
-        {/* Navigation Links */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-          <Link to="/projects" style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <Search size={16} /> Explore Projects
-          </Link>
-          <Link to="/transparency" style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <BarChart3 size={16} /> Financial Audits
-          </Link>
-          <Link to="/track-complaint" style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-main)' }}>
-            Track Grievance
-          </Link>
-          <Link to="/file-complaint" className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}>
-            <AlertCircle size={16} /> Report Discrepancy
-          </Link>
+          {/* Right: Quick Access & Authentication State */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', whiteSpace: 'nowrap' }}>
+            {/* Toll-Free 1213 Badge */}
+            <div
+              style={{
+                fontSize: '0.76rem',
+                backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                padding: '0.25rem 0.65rem',
+                borderRadius: '4px',
+                border: '1px solid rgba(255, 255, 255, 0.15)',
+                color: '#bae6fd',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+              }}
+            >
+              <PhoneCall size={12} color="#34d399" />
+              <span>Helpline: <strong style={{ color: '#ffffff' }}>1213</strong> (Toll-Free)</span>
+            </div>
 
-          {isAuthenticated ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginLeft: '0.5rem' }}>
-              <Link to="/admin" className="btn btn-secondary" style={{ padding: '0.5rem 0.85rem', fontSize: '0.85rem' }}>
-                <User size={15} /> Dashboard ({user.role})
+            {isAuthenticated ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <span
+                  style={{
+                    fontSize: '0.78rem',
+                    color: '#ffffff',
+                    fontWeight: 700,
+                    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+                    padding: '0.25rem 0.6rem',
+                    borderRadius: '4px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                  }}
+                >
+                  {isCitizen ? <Vote size={13} color="#f59e0b" /> : <User size={13} color="#38bdf8" />}
+                  <span>{user.name?.split(' ')[0]}</span>
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    navigate('/');
+                  }}
+                  title={t('navLogout')}
+                  style={{
+                    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+                    color: '#fca5a5',
+                    border: '1px solid rgba(239, 68, 68, 0.4)',
+                    borderRadius: '4px',
+                    padding: '0.25rem 0.55rem',
+                    cursor: 'pointer',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.25rem',
+                  }}
+                >
+                  <LogOut size={12} />
+                  <span>{t('navLogout')}</span>
+                </button>
+              </div>
+            ) : (
+              <Link
+                to="/login"
+                style={{
+                  backgroundColor: '#f59e0b',
+                  color: '#0f172a',
+                  padding: '0.3rem 0.8rem',
+                  borderRadius: '6px',
+                  fontSize: '0.78rem',
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  boxShadow: '0 2px 6px rgba(245, 158, 11, 0.3)',
+                }}
+              >
+                <LogIn size={13} />
+                <span>Portal Login (Page 2) &rarr;</span>
               </Link>
-              <button onClick={() => { logout(); navigate('/'); }} className="btn btn-secondary" style={{ padding: '0.5rem 0.75rem' }} title="Logout">
-                <LogOut size={16} />
-              </button>
-            </div>
-          ) : (
-            <Link to="/login" className="btn btn-secondary" style={{ padding: '0.5rem 1rem', fontSize: '0.85rem', marginLeft: '0.5rem' }}>
-              <LogIn size={16} /> Officer / Citizen Login
-            </Link>
-          )}
+            )}
+          </div>
         </div>
       </nav>
     </header>
@@ -68,4 +183,3 @@ const Navbar = () => {
 };
 
 export default Navbar;
-

@@ -36,6 +36,31 @@ const userSchema = new mongoose.Schema(
       enum: ['citizen', 'official', 'auditor', 'admin'],
       default: 'citizen',
     },
+    voterId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    district: {
+      type: String,
+      trim: true,
+      default: 'Belagavi',
+    },
+    taluk: {
+      type: String,
+      trim: true,
+      default: 'Belagavi Urban',
+    },
+    constituency: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    kgid: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     department: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Department',

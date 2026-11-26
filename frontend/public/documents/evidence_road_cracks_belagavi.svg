@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="100%" height="100%" style="background:#1e293b; font-family:'Plus Jakarta Sans', Arial, sans-serif;">
+  <!-- Asphalt Road Texture Background -->
+  <rect width="800" height="600" fill="#334155"/>
+  <rect x="0" y="0" width="800" height="600" fill="#1e293b" opacity="0.65"/>
+
+  <!-- Road markings & asphalt pavement surface -->
+  <line x1="0" y1="300" x2="800" y2="300" stroke="#fef08a" stroke-width="10" stroke-dasharray="40,30" opacity="0.7"/>
+
+  <!-- Prominent Cracks and surface failures -->
+  <path d="M120 180 L180 240 L210 220 L270 310 L340 330 L390 280 L460 360 L520 340 L590 420 L660 390 L720 480" fill="none" stroke="#0f172a" stroke-width="8"/>
+  <path d="M180 240 L240 270 L260 250 L310 290" fill="none" stroke="#020617" stroke-width="5"/>
+  <path d="M460 360 L490 410 L540 430" fill="none" stroke="#020617" stroke-width="6"/>
+  <path d="M340 330 L380 400 L430 420" fill="none" stroke="#0f172a" stroke-width="5"/>
+
+  <!-- Engineering Scale / Measurement Tape Overlay -->
+  <rect x="140" y="270" width="220" height="35" fill="#facc15" stroke="#ca8a04" stroke-width="2" rx="3"/>
+  <text x="150" y="293" font-size="14" font-weight="800" fill="#854d0e">MEASURED CRACK DEPTH: 45 mm</text>
+
+  <rect x="420" y="380" width="250" height="35" fill="#facc15" stroke="#ca8a04" stroke-width="2" rx="3"/>
+  <text x="430" y="403" font-size="14" font-weight="800" fill="#854d0e">LAYER EROSION LENGTH: 1.4 KM</text>
+
+  <!-- GPS & Timestamp Camera Stamp (Confidential Citizen Evidence) -->
+  <rect x="25" y="460" width="750" height="110" fill="rgba(15, 23, 42, 0.92)" stroke="#38bdf8" stroke-width="1.5" rx="8"/>
+  
+  <g transform="translate(45, 490)">
+    <circle cx="10" cy="5" r="7" fill="#ef4444"/>
+    <text x="26" y="10" font-size="15" font-weight="800" fill="#ffffff">GEO-TAGGED CITIZEN DISCREPANCY AUDIT PLATE</text>
+    <text x="26" y="32" font-size="13" font-weight="600" fill="#38bdf8">📍 BELAGAVI, KARNATAKA • LAT: 15.8497° N, LONG: 74.4977° E</text>
+    <text x="26" y="52" font-size="12" fill="#94a3b8">CHAINAGE: KM 14+200 (KHANAPUR ROAD - CHENNAMMA BYPASS) • TIME: 08-OCT-2026 09:42 AM IST</text>
+    <text x="26" y="68" font-size="11" fill="#cbd5e1" font-weight="700">ASSOCIATED GRIEVANCE REF: MS-2026-BEL-01 • UPLOADED TO CLOUDINARY REPOSITORY</text>
+  </g>
+</svg>
+

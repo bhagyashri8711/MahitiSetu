@@ -93,6 +93,7 @@ const complaintSchema = new mongoose.Schema(
       latitude: Number,
       longitude: Number,
       landmark: String,
+      state: { type: String, default: 'Karnataka' },
       district: String,
     },
     evidence: [evidenceMediaSchema],

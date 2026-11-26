@@ -1,5 +1,6 @@
 const Project = require('../models/Project');
 const AuditLog = require('../models/AuditLog');
+const { dummyProjects } = require('../data/dummyData');
 const { sendResponse } = require('../utils/apiResponse');
 
 // @desc    Get all public projects with filters, search, and pagination
@@ -10,6 +11,7 @@ const getProjects = async (req, res, next) => {
     const {
       search,
       department,
+      state,
       district,
       status,
       page = 1,
@@ -25,13 +27,18 @@ const getProjects = async (req, res, next) => {
       query.department = department;
     }
 
+    // Filter by state
+    if (state && state !== 'All') {
+      query['location.state'] = new RegExp(`^${state}$`, 'i');
+    }
+
     // Filter by district
-    if (district) {
+    if (district && district !== 'All') {
       query['location.district'] = new RegExp(district, 'i');
     }
 
     // Filter by project status
-    if (status) {
+    if (status && status !== 'All') {
       query.status = status;
     }
 
@@ -41,6 +48,7 @@ const getProjects = async (req, res, next) => {
         { title: { $regex: search, $options: 'i' } },
         { projectCode: { $regex: search, $options: 'i' } },
         { description: { $regex: search, $options: 'i' } },
+        { 'location.state': { $regex: search, $options: 'i' } },
         { 'location.district': { $regex: search, $options: 'i' } },
       ];
     }
@@ -49,12 +57,58 @@ const getProjects = async (req, res, next) => {
     const limitNum = parseInt(limit, 10);
     const skip = (pageNum - 1) * limitNum;
 
-    const total = await Project.countDocuments(query);
-    const projects = await Project.find(query)
-      .populate('department', 'name code ministry')
-      .sort({ [sortBy]: order === 'desc' ? -1 : 1 })
-      .skip(skip)
-      .limit(limitNum);
+    let total = 0;
+    let projects = [];
+
+    try {
+      total = await Project.countDocuments(query);
+      projects = await Project.find(query)
+        .populate('department', 'name code ministry')
+        .sort({ [sortBy]: order === 'desc' ? -1 : 1 })
+        .skip(skip)
+        .limit(limitNum);
+    } catch (dbErr) {
+      // MongoDB offline / fallback to dummy data
+      total = 0;
+      projects = [];
+    }
+
+    // If database is empty or offline, provide realistic demo projects
+    if (projects.length === 0) {
+      let filtered = [...dummyProjects];
+      if (department && department !== 'All') {
+        const dLower = department.toLowerCase();
+        filtered = filtered.filter(
+          (p) =>
+            p.department?._id === department ||
+            p.department?.code?.toLowerCase() === dLower ||
+            p.department?.name?.toLowerCase().includes(dLower) ||
+            (p.department?.category && p.department.category.toLowerCase() === dLower)
+        );
+      }
+      if (state && state !== 'All') {
+        filtered = filtered.filter((p) => p.location?.state?.toLowerCase() === state.toLowerCase());
+      }
+      if (district && district !== 'All') {
+        filtered = filtered.filter((p) => p.location?.district?.toLowerCase().includes(district.toLowerCase()));
+      }
+      if (status && status !== 'All') {
+        filtered = filtered.filter((p) => p.status.toLowerCase() === status.toLowerCase());
+      }
+      if (search) {
+        const s = search.toLowerCase();
+        filtered = filtered.filter(
+          (p) =>
+            p.title.toLowerCase().includes(s) ||
+            p.projectCode.toLowerCase().includes(s) ||
+            p.description.toLowerCase().includes(s) ||
+            p.location?.state?.toLowerCase().includes(s) ||
+            p.location?.district?.toLowerCase().includes(s)
+        );
+      }
+      total = filtered.length;
+      projects = filtered.slice(skip, skip + limitNum);
+    }
 
     return sendResponse(
       res,
@@ -64,7 +118,7 @@ const getProjects = async (req, res, next) => {
       {
         total,
         page: pageNum,
-        pages: Math.ceil(total / limitNum),
+        pages: Math.ceil(total / limitNum) || 1,
         limit: limitNum,
       }
     );
@@ -84,9 +138,21 @@ const getProjectById = async (req, res, next) => {
     const isObjectId = id.match(/^[0-9a-fA-F]{24}$/);
     const query = isObjectId ? { _id: id } : { projectCode: id.toUpperCase() };
 
-    const project = await Project.findOne(query)
-      .populate('department', 'name code ministry annualBudget headOfficer')
-      .populate('photoUpdates.uploadedBy', 'name designation');
+    let project = null;
+    try {
+      project = await Project.findOne(query)
+        .populate('department', 'name code ministry annualBudget headOfficer')
+        .populate('photoUpdates.uploadedBy', 'name designation');
+    } catch (dbErr) {
+      project = null;
+    }
+
+    // Fallback to dummy projects if not in DB
+    if (!project) {
+      project = dummyProjects.find(
+        (p) => p._id === id || p.projectCode.toUpperCase() === id.toUpperCase()
+      );
+    }
 
     if (!project) {
       return sendResponse(res, 404, 'Project not found with the provided identifier');

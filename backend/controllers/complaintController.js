@@ -1,6 +1,7 @@
 const Complaint = require('../models/Complaint');
 const Project = require('../models/Project');
 const AuditLog = require('../models/AuditLog');
+const { dummyComplaints } = require('../data/dummyData');
 const { sendResponse } = require('../utils/apiResponse');
 
 // Helper: Generate unique Grievance Tracking ID
@@ -29,6 +30,7 @@ const fileComplaint = async (req, res, next) => {
       latitude,
       longitude,
       landmark,
+      state,
       district,
     } = req.body;
 
@@ -70,6 +72,7 @@ const fileComplaint = async (req, res, next) => {
         latitude: latitude ? parseFloat(latitude) : undefined,
         longitude: longitude ? parseFloat(longitude) : undefined,
         landmark,
+        state: state || project.location?.state || 'Karnataka',
         district: district || project.location?.district,
       },
       evidence: evidenceFiles,
@@ -116,12 +119,26 @@ const fileComplaint = async (req, res, next) => {
 const trackComplaint = async (req, res, next) => {
   try {
     const { trackingId } = req.params;
+    const cleanId = trackingId ? trackingId.trim().toUpperCase() : '';
 
-    const complaint = await Complaint.findOne({ trackingId: trackingId.toUpperCase() })
-      .populate('project', 'title projectCode location status sanctionedBudget spentBudget')
-      .populate('department', 'name code ministry')
-      .populate('assignedOfficer', 'name designation')
-      .populate('statusHistory.updatedBy', 'name designation');
+    let complaint = null;
+    try {
+      complaint = await Complaint.findOne({ trackingId: cleanId })
+        .populate('project', 'title projectCode location status sanctionedBudget spentBudget')
+        .populate('department', 'name code ministry')
+        .populate('assignedOfficer', 'name designation')
+        .populate('statusHistory.updatedBy', 'name designation');
+    } catch (err) {
+      complaint = null;
+    }
+
+    // Fallback to dummy complaints if not found in database
+    if (!complaint) {
+      const foundDummy = dummyComplaints.find((c) => c.trackingId.toUpperCase() === cleanId);
+      if (foundDummy) {
+        complaint = foundDummy;
+      }
+    }
 
     if (!complaint) {
       return sendResponse(
@@ -132,7 +149,7 @@ const trackComplaint = async (req, res, next) => {
     }
 
     // Sanitize citizen contact if anonymous
-    const complaintData = complaint.toObject();
+    const complaintData = complaint.toObject ? complaint.toObject() : { ...complaint };
     if (complaintData.citizenContact?.isAnonymous) {
       delete complaintData.citizenContact.email;
       delete complaintData.citizenContact.phone;
@@ -149,7 +166,7 @@ const trackComplaint = async (req, res, next) => {
 // @access  Private (Official / Admin)
 const getComplaints = async (req, res, next) => {
   try {
-    const { status, category, priority, department, projectId, page = 1, limit = 10 } = req.query;
+    const { status, category, priority, department, projectId, state, district, page = 1, limit = 10 } = req.query;
 
     const query = {};
 
@@ -157,9 +174,11 @@ const getComplaints = async (req, res, next) => {
     if (category) query.category = category;
     if (priority) query.priority = priority;
     if (projectId) query.project = projectId;
+    if (state && state !== 'All') query['locationGeo.state'] = new RegExp(`^${state}$`, 'i');
+    if (district && district !== 'All') query['locationGeo.district'] = new RegExp(district, 'i');
 
     // Restrict department officers to their own department if not superadmin
-    if (req.user.role === 'official' && req.user.department) {
+    if (req.user && req.user.role === 'official' && req.user.department) {
       query.department = req.user.department;
     } else if (department) {
       query.department = department;
@@ -169,14 +188,33 @@ const getComplaints = async (req, res, next) => {
     const limitNum = parseInt(limit, 10);
     const skip = (pageNum - 1) * limitNum;
 
-    const total = await Complaint.countDocuments(query);
-    const complaints = await Complaint.find(query)
-      .populate('project', 'title projectCode location')
-      .populate('department', 'name code')
-      .populate('assignedOfficer', 'name designation')
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limitNum);
+    let total = 0;
+    let complaints = [];
+
+    try {
+      total = await Complaint.countDocuments(query);
+      complaints = await Complaint.find(query)
+        .populate('project', 'title projectCode location')
+        .populate('department', 'name code')
+        .populate('assignedOfficer', 'name designation')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNum);
+    } catch (err) {
+      total = 0;
+      complaints = [];
+    }
+
+    // Fallback to demo complaints if DB is empty or disconnected
+    if (complaints.length === 0) {
+      let filtered = [...dummyComplaints];
+      if (status) filtered = filtered.filter((c) => c.status === status);
+      if (category) filtered = filtered.filter((c) => c.category === category);
+      if (state && state !== 'All') filtered = filtered.filter((c) => c.locationGeo?.state?.toLowerCase() === state.toLowerCase());
+      if (district && district !== 'All') filtered = filtered.filter((c) => c.locationGeo?.district?.toLowerCase().includes(district.toLowerCase()));
+      total = filtered.length;
+      complaints = filtered.slice(skip, skip + limitNum);
+    }
 
     return sendResponse(
       res,
@@ -186,7 +224,7 @@ const getComplaints = async (req, res, next) => {
       {
         total,
         page: pageNum,
-        pages: Math.ceil(total / limitNum),
+        pages: Math.ceil(total / limitNum) || 1,
       }
     );
   } catch (error) {

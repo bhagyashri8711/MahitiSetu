@@ -17,15 +17,16 @@ const connectDB = async () => {
 
   try {
     const conn = await mongoose.connect(mongoUri, {
-      serverSelectionTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 2500,
       autoIndex: process.env.NODE_ENV !== 'production',
     });
     cachedConnection = conn;
     console.log(`✅ [Database] MongoDB Connected: ${conn.connection.host}`);
     return conn;
   } catch (error) {
-    console.error(`❌ [Database Error] Could not connect to MongoDB (${mongoUri}): ${error.message}`);
-    console.error('💡 [Tip] If using MongoDB Atlas, verify your network IP whitelist (0.0.0.0/0) and credentials in backend/.env.\n');
+    console.warn(`⚠️ [Database Warning] Could not connect to MongoDB (${mongoUri}): ${error.message}`);
+    console.log('⚡ [Offline / Demo Mode Active] Portal is serving in-memory accounts & sample records.');
+    console.log('👉 [Optional] To use MongoDB Atlas, configure MONGO_URI in backend/.env with your cluster string.\n');
     return null;
   }
 };

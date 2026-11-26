@@ -13,20 +13,27 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { projectService } from '../services/projectService';
+import { dummyProjects } from '../data/dummyData';
 import Badge from '../components/common/Badge';
 
 const ProjectDetail = () => {
   const { id } = useParams();
-  const [project, setProject] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [project, setProject] = useState(() => {
+    return dummyProjects.find((p) => p._id === id || p.projectCode.toUpperCase() === (id || '').toUpperCase()) || null;
+  });
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    setLoading(true);
     projectService
       .getById(id)
       .then((res) => {
         if (res.data) setProject(res.data);
       })
-      .catch((err) => console.error(err))
+      .catch((err) => {
+        const found = dummyProjects.find((p) => p._id === id || p.projectCode.toUpperCase() === (id || '').toUpperCase());
+        if (found) setProject(found);
+      })
       .finally(() => setLoading(false));
   }, [id]);
 

@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 1100" width="100%" height="100%" style="background:#ffffff; font-family:'Plus Jakarta Sans', Arial, sans-serif;">
+  <style>
+    .title { font-size: 20px; font-weight: 800; fill: #0f172a; text-anchor: middle; letter-spacing: 0.5px; }
+    .subtitle { font-size: 13px; font-weight: 600; fill: #334155; text-anchor: middle; }
+    .heading { font-size: 14px; font-weight: 700; fill: #1e293b; }
+    .label { font-size: 12px; font-weight: 600; fill: #475569; }
+    .value { font-size: 12px; font-weight: 700; fill: #0f172a; }
+  </style>
+
+  <!-- Border -->
+  <rect x="25" y="25" width="800" height="1050" fill="#ffffff" stroke="#94a3b8" stroke-width="2" rx="4"/>
+  <rect x="33" y="33" width="784" height="1034" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" rx="2"/>
+
+  <!-- Watermark -->
+  <g opacity="0.04" transform="translate(425, 550) rotate(-35)">
+    <text font-size="78" font-weight="900" fill="#0f172a" text-anchor="middle">GOVT OF KARNATAKA</text>
+    <text y="70" font-size="48" font-weight="800" fill="#0f172a" text-anchor="middle">SANCTION ORDER</text>
+  </g>
+
+  <!-- Header -->
+  <g transform="translate(425, 65)">
+    <circle cx="0" cy="15" r="28" fill="#f8fafc" stroke="#b45309" stroke-width="2"/>
+    <path d="M-12 18 L0 6 L12 18 L8 28 L-8 28 Z" fill="#b45309"/>
+    <circle cx="0" cy="18" r="4" fill="#ffffff"/>
+
+    <text y="60" class="title">GOVERNMENT OF KARNATAKA</text>
+    <text y="80" class="subtitle">FINANCE &amp; PUBLIC WORKS SECRETARIAT, VIDHANA SOUDHA, BENGALURU</text>
+    <text y="98" style="font-size:12px; fill:#64748b; text-anchor:middle; font-weight:600;">STATE BUDGET INFRASTRUCTURE ALLOCATION ORDER</text>
+    <line x1="-360" y1="112" x2="360" y2="112" stroke="#b45309" stroke-width="2.5"/>
+  </g>
+
+  <!-- Sanction Details -->
+  <rect x="50" y="200" width="750" height="75" fill="#f8fafc" stroke="#e2e8f0" rx="4"/>
+  <text x="65" y="224" class="label">GOVERNMENT ORDER NO:</text>
+  <text x="245" y="224" class="value">GO-FD-PWD/2026/BLG-SAN-108</text>
+  <text x="520" y="224" class="label">SANCTION DATE:</text>
+  <text x="645" y="224" class="value">14-JAN-2026</text>
+
+  <text x="65" y="255" class="label">SCHEME &amp; ACCOUNT HEAD:</text>
+  <text x="245" y="255" class="value">Kalyan-Karnataka Urban Connectivity Scheme • 5054-03-337</text>
+
+  <!-- Body Content -->
+  <text x="50" y="315" class="heading">ADMINISTRATIVE SANCTION &amp; FINANCIAL OUTLAY ORDER</text>
+  
+  <rect x="50" y="335" width="750" height="420" fill="#ffffff" stroke="#cbd5e1" rx="4"/>
+  <g transform="translate(70, 365)" style="font-size:13px; fill:#334155; line-height:1.7;">
+    <text y="0">Preamble:</text>
+    <text y="24" style="fill:#475569;">The Chief Engineer (Communications &amp; Buildings), PWD Belagavi Zone, submitted comprehensive</text>
+    <text y="44" style="fill:#475569;">engineering estimates for the 6-lane bypass corridor connecting Khanapur Road to Chennamma Circle.</text>
+
+    <text y="80" style="font-weight:700; fill:#0f172a;">GOVERNMENT ORDER NO. GO-FD-PWD/2026/BLG-SAN-108, DATED 14-01-2026:</text>
+    
+    <text y="115" style="fill:#1e293b;">
+      1. Administrative Sanction of the Governor of Karnataka is hereby accorded for the execution of
+    </text>
+    <text y="135" style="font-weight:700; fill:#0284c7;">
+      "Belagavi Smart Ring Road Expansion &amp; Concrete Flyover Corridor (Phase 1)"
+    </text>
+    <text y="155" style="fill:#1e293b;">
+      at an estimated expenditure of <tspan font-weight="800" fill="#047857">₹ 58,00,00,000/- (Rupees Fifty Eight Crores Only)</tspan>.
+    </text>
+
+    <text y="195" style="fill:#1e293b;">2. Financial Breakdown &amp; Milestone Installment Sanction:</text>
+    <text y="215" style="fill:#475569;">   • Milestone 1 (Foundation &amp; Sub-Grade): ₹ 14,50,00,000 (Released)</text>
+    <text y="235" style="fill:#475569;">   • Milestone 2 (Superstructure &amp; Retaining Wall): ₹ 17,40,00,000 (Released)</text>
+    <text y="255" style="fill:#475569;">   • Milestone 3 (Bituminous Surfacing &amp; Decking): ₹ 14,50,00,000 (Released: ₹ 9.30 Cr)</text>
+    <text y="275" style="fill:#475569;">   • Milestone 4 (Signage, High-Mast &amp; Safety Audit): ₹ 11,60,00,000 (Pending)</text>
+
+    <text y="315" style="fill:#1e293b;">3. Implementing Authority &amp; Supervision:</text>
+    <text y="335" style="fill:#475569;">   The work shall be executed through e-Procurement by Executive Engineer, PWD Belagavi Division,</text>
+    <text y="355" style="fill:#475569;">   subject to strict social audit and digital milestone tracking on MahitiSetu platform.</text>
+  </g>
+
+  <!-- Official Seal and Signatures -->
+  <g transform="translate(50, 820)">
+    <g transform="translate(150, 50)">
+      <circle cx="0" cy="0" r="48" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="6,3"/>
+      <circle cx="0" cy="0" r="42" fill="none" stroke="#b45309" stroke-width="1"/>
+      <text y="-20" font-size="8" font-weight="800" fill="#b45309" text-anchor="middle">GOVERNMENT OF KARNATAKA</text>
+      <text y="-4" font-size="9" font-weight="900" fill="#b45309" text-anchor="middle">VIDHANA SOUDHA</text>
+      <text y="12" font-size="8" font-weight="700" fill="#b45309" text-anchor="middle">FINANCE SECRETARIAT</text>
+      <text y="25" font-size="7" font-weight="700" fill="#b45309" text-anchor="middle">★ SANCTIONED ★</text>
+    </g>
+
+    <g transform="translate(580, 50)">
+      <path d="M-40 0 C-10 -20, 20 15, 50 -10 C70 5, 85 -5, 100 2" fill="none" stroke="#0f172a" stroke-width="2"/>
+      <text x="30" y="25" class="value" text-anchor="middle">K. S. Narayanaswamy, IAS</text>
+      <text x="30" y="42" class="label" text-anchor="middle">Principal Secretary to Government</text>
+      <text x="30" y="58" class="label" text-anchor="middle">Finance &amp; Infrastructure, Karnataka</text>
+    </g>
+  </g>
+
+  <!-- Footer -->
+  <line x1="50" y1="1045" x2="800" y2="1045" stroke="#e2e8f0"/>
+  <text x="50" y="1062" style="font-size:10px; fill:#94a3b8;">
+    OFFICIAL GAZETTE NOTIFICATION • MAHITISETU PUBLIC REPOSITORY • BELAGAVI DIVISION
+  </text>
+</svg>
+

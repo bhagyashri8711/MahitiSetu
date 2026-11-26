@@ -11,7 +11,7 @@ const Footer = () => {
               <Shield size={24} color="#38bdf8" /> MahitiSetu Portal
             </div>
             <p style={{ fontSize: '0.875rem', lineHeight: 1.6, color: '#94a3b8' }}>
-              A centralized government fund transparency, project tracking, and citizen grievance redressal initiative empowering citizens with real-time public development data.
+              Empowering citizens with open data, public fund tracking, and confidential grievance redressal for transparent and accountable governance.
             </p>
           </div>
 

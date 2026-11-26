@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 const User = require('../models/User');
+const { inMemoryUsers } = require('../controllers/authController');
 
 // Protect routes: verify JWT token
 const protect = async (req, res, next) => {
@@ -11,9 +13,38 @@ const protect = async (req, res, next) => {
   ) {
     try {
       token = req.headers.authorization.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'mahitsetu_default_secret');
+      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'mahitsetu_super_secret_jwt_key_2026_dev_env');
 
-      req.user = await User.findById(decoded.id).select('-password');
+      if (mongoose.connection.readyState === 1) {
+        try {
+          req.user = await User.findById(decoded.id).select('-password');
+        } catch (dbErr) {
+          req.user = null;
+        }
+      }
+
+      // If not found in DB or DB offline, check inMemoryUsers
+      if (!req.user) {
+        const memUser = inMemoryUsers?.find((u) => u._id === decoded.id || u._id === decoded.id?.toString());
+        if (memUser) {
+          req.user = {
+            _id: memUser._id,
+            name: memUser.name,
+            email: memUser.email,
+            role: memUser.role,
+            department: memUser.department,
+            designation: memUser.designation,
+          };
+        } else if (decoded.id) {
+          // Token is cryptographically valid
+          req.user = {
+            _id: decoded.id,
+            role: decoded.role || 'citizen',
+            name: 'Citizen User',
+          };
+        }
+      }
+
       if (!req.user) {
         return res.status(401).json({
           success: false,
@@ -53,4 +84,3 @@ const authorize = (...roles) => {
 };
 
 module.exports = { protect, authorize };
-

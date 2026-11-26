@@ -4,14 +4,15 @@ import { Shield, AlertCircle, PlusCircle, CheckCircle, Clock, Building, IndianRu
 import { complaintService } from '../../services/complaintService';
 import { projectService } from '../../services/projectService';
 import { fundService } from '../../services/fundService';
+import { dummyComplaints, dummyProjects } from '../../data/dummyData';
 import Badge from '../../components/common/Badge';
 
 const AdminDashboard = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('complaints');
-  const [complaints, setComplaints] = useState([]);
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [complaints, setComplaints] = useState(dummyComplaints);
+  const [projects, setProjects] = useState(dummyProjects);
+  const [loading, setLoading] = useState(false);
 
   // New Project State
   const [newProject, setNewProject] = useState({
@@ -41,10 +42,14 @@ const AdminDashboard = () => {
         complaintService.getAll().catch(() => ({ data: [] })),
         projectService.getAll({ limit: 50 }).catch(() => ({ data: [] })),
       ]);
-      if (compRes.data) setComplaints(compRes.data);
-      if (projRes.data) setProjects(projRes.data);
+      if (compRes.data && compRes.data.length > 0) setComplaints(compRes.data);
+      else setComplaints(dummyComplaints);
+
+      if (projRes.data && projRes.data.length > 0) setProjects(projRes.data);
+      else setProjects(dummyProjects);
     } catch (err) {
-      console.error(err);
+      setComplaints(dummyComplaints);
+      setProjects(dummyProjects);
     } finally {
       setLoading(false);
     }
@@ -77,41 +82,74 @@ const AdminDashboard = () => {
       {/* Officer Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
         <div>
-          <h1 style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--secondary)' }}>
-            Administrative Accountability Console
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              backgroundColor: '#e0f2fe',
+              color: '#0369a1',
+              padding: '0.2rem 0.6rem',
+              borderRadius: '4px',
+              fontSize: '0.72rem',
+              fontWeight: 800,
+              textTransform: 'uppercase',
+              marginBottom: '0.4rem',
+            }}
+          >
+            🏛️ Government of Karnataka • Authorized Nodal Officer Console
+          </div>
+          <h1 style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--secondary)', margin: 0 }}>
+            Administrative Accountability &amp; Sanctions Console
           </h1>
-          <p style={{ color: 'var(--text-muted)' }}>
-            Logged in as <strong>{user?.name || 'Department Officer'}</strong> ({user?.role?.toUpperCase()})
-            {user?.department?.name && ` | ${user.department.name}`}
+          <p style={{ color: 'var(--text-muted)', marginTop: '0.35rem', fontSize: '0.88rem' }}>
+            Logged in as <strong>{user?.name || 'Er. Basavaraj Patil'}</strong> |{' '}
+            <span style={{ color: '#0284c7', fontWeight: 700 }}>
+              {user?.designation || 'Executive Engineer (PWD Belagavi Division)'}
+            </span>{' '}
+            | KGID: <code style={{ color: '#0f172a', fontWeight: 700 }}>{user?.kgid || '882941'}</code>
           </p>
         </div>
 
-        {/* Tab switchers */}
-        <div style={{ display: 'flex', gap: '0.5rem', backgroundColor: '#e2e8f0', padding: '0.3rem', borderRadius: 'var(--radius-md)' }}>
-          <button
-            onClick={() => setActiveTab('complaints')}
-            className="btn"
-            style={{
-              backgroundColor: activeTab === 'complaints' ? '#ffffff' : 'transparent',
-              color: activeTab === 'complaints' ? 'var(--primary)' : 'var(--text-main)',
-              padding: '0.45rem 1rem',
-              fontSize: '0.85rem',
-            }}
+        {/* Tab switchers + View as Citizen Button */}
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <a
+            href="/citizen-dashboard"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.82rem', padding: '0.45rem 0.85rem' }}
+            title="Preview how registered voting citizens inspect taluk works"
           >
-            <AlertCircle size={16} /> Citizen Grievances ({complaints.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('projects')}
-            className="btn"
-            style={{
-              backgroundColor: activeTab === 'projects' ? '#ffffff' : 'transparent',
-              color: activeTab === 'projects' ? 'var(--primary)' : 'var(--text-main)',
-              padding: '0.45rem 1rem',
-              fontSize: '0.85rem',
-            }}
-          >
-            <Building size={16} /> Sanctioned Projects ({projects.length})
-          </button>
+            👁️ View Citizen Social Audit Portal
+          </a>
+
+          <div style={{ display: 'flex', gap: '0.35rem', backgroundColor: '#e2e8f0', padding: '0.25rem', borderRadius: 'var(--radius-md)' }}>
+            <button
+              onClick={() => setActiveTab('complaints')}
+              className="btn"
+              style={{
+                backgroundColor: activeTab === 'complaints' ? '#ffffff' : 'transparent',
+                color: activeTab === 'complaints' ? 'var(--primary)' : 'var(--text-main)',
+                padding: '0.45rem 0.95rem',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+              }}
+            >
+              <AlertCircle size={15} /> Citizen Grievances ({complaints.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('projects')}
+              className="btn"
+              style={{
+                backgroundColor: activeTab === 'projects' ? '#ffffff' : 'transparent',
+                color: activeTab === 'projects' ? 'var(--primary)' : 'var(--text-main)',
+                padding: '0.45rem 0.95rem',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+              }}
+            >
+              <Building size={15} /> Sanctioned Projects ({projects.length})
+            </button>
+          </div>
         </div>
       </div>
 

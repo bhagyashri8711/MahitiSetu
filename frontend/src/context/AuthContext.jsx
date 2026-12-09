@@ -13,6 +13,22 @@ export const AuthProvider = ({ children }) => {
     }
   });
   const [loading, setLoading] = useState(true);
+  const [authorityWorkspace, setAuthorityWorkspace] = useState(() => {
+    try {
+      const saved = localStorage.getItem('mahitsetu_authority_workspace');
+      return saved ? JSON.parse(saved) : { departmentId: '', districtId: '', talukaId: '', gramPanchayatId: '' };
+    } catch (e) {
+      return { departmentId: '', districtId: '', talukaId: '', gramPanchayatId: '' };
+    }
+  });
+
+  const updateAuthorityWorkspace = (updates) => {
+    setAuthorityWorkspace((prev) => {
+      const next = typeof updates === 'function' ? updates(prev) : { ...prev, ...updates };
+      localStorage.setItem('mahitsetu_authority_workspace', JSON.stringify(next));
+      return next;
+    });
+  };
 
   useEffect(() => {
     const verifyUser = async () => {
@@ -55,11 +71,13 @@ export const AuthProvider = ({ children }) => {
   const logout = () => {
     localStorage.removeItem('mahitsetu_token');
     localStorage.removeItem('mahitsetu_user');
+    localStorage.removeItem('mahitsetu_authority_workspace');
     setUser(null);
+    setAuthorityWorkspace({ departmentId: '', districtId: '', talukaId: '', gramPanchayatId: '' });
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading, isAuthenticated: !!user }}>
+    <AuthContext.Provider value={{ user, login, logout, loading, isAuthenticated: !!user, authorityWorkspace, updateAuthorityWorkspace }}>
       {children}
     </AuthContext.Provider>
   );

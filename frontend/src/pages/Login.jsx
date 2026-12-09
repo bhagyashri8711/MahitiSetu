@@ -40,7 +40,7 @@ const Login = ({ isFirstPage = false }) => {
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [showSwitchForm, setShowSwitchForm] = useState(false);
-  const { user, login, logout, isAuthenticated } = useAuth();
+  const { user, login, logout, isAuthenticated, updateAuthorityWorkspace } = useAuth();
   const { t, language } = useLanguage();
   const navigate = useNavigate();
 
@@ -98,6 +98,7 @@ const Login = ({ isFirstPage = false }) => {
       });
 
       if (res.success && res.data) {
+        updateAuthorityWorkspace({ departmentId: '', districtId: '', talukaId: '', gramPanchayatId: '' });
         login(res.data.user, res.data.token);
         navigate('/admin');
       }
@@ -144,6 +145,7 @@ const Login = ({ isFirstPage = false }) => {
         designation: creds.designation,
         department: creds.department,
       };
+      updateAuthorityWorkspace({ departmentId: '', districtId: '', talukaId: '', gramPanchayatId: '' });
       login(userObj, 'mock-jwt-token-' + roleKey + '-' + Date.now());
       navigate('/admin');
     }

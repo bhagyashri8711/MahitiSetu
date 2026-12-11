@@ -221,7 +221,7 @@ const Home = () => {
               marginBottom: '0.5rem',
             }}
           >
-            ಕರ್ನಾಟಕ ಸಾರ್ವಜನಿಕ ನಿಧಿ ಮತ್ತು ಸಾಮಾಜಿಕ ಲೆಕ್ಕಪರಿಶೋಧನಾ ಪೋರ್ಟಲ್
+            {t('portalSubtitle')}
           </div>
 
           <p
@@ -462,7 +462,7 @@ const Home = () => {
           />
           <StatCard
             icon={CheckCircle2}
-            label="Grievance Redressal"
+            label="Complaint Redressal"
             value={stats.resolutionRate}
             subtext="Reported discrepancies rectified"
             color="#8b5cf6"
@@ -688,11 +688,11 @@ const Home = () => {
                 Audited Citizen Discrepancy Reports
               </h2>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-                Real demo grievances filed by citizens with photographic evidence, investigation logs, and official actions taken:
+                Real demo complaints filed by citizens with photographic evidence, investigation logs, and official actions taken:
               </p>
             </div>
             <Link to="/track-complaint" className="btn btn-secondary" style={{ fontSize: '0.85rem' }}>
-              Open Grievance Tracker &rarr;
+              Open Complaint Tracker &rarr;
             </Link>
           </div>
 
@@ -949,32 +949,65 @@ const Home = () => {
             All reports can be submitted anonymously with encrypted audit records.
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-            <Link
-              to="/citizen-dashboard"
-              className="btn"
-              style={{
-                padding: '0.85rem 1.8rem',
-                fontSize: '1rem',
-                fontWeight: 800,
-                backgroundColor: '#f59e0b',
-                color: '#0f172a',
-              }}
-            >
-              <Vote size={18} /> Open Voting Citizen Audit Portal
-            </Link>
-            <Link
-              to="/file-complaint"
-              className="btn btn-primary"
-              style={{
-                padding: '0.85rem 1.8rem',
-                fontSize: '1rem',
-                fontWeight: 700,
-                backgroundColor: '#0284c7',
-                borderColor: '#0284c7',
-              }}
-            >
-              Report a Discrepancy Now
-            </Link>
+            {['official', 'admin', 'auditor'].includes(user?.role) ? (
+              <>
+                <Link
+                  to="/admin"
+                  className="btn"
+                  style={{
+                    padding: '0.85rem 1.8rem',
+                    fontSize: '1rem',
+                    fontWeight: 800,
+                    backgroundColor: '#f59e0b',
+                    color: '#0f172a',
+                  }}
+                >
+                  <Building2 size={18} /> Open Officer Dashboard
+                </Link>
+                <Link
+                  to="/admin?tab=complaints"
+                  className="btn btn-primary"
+                  style={{
+                    padding: '0.85rem 1.8rem',
+                    fontSize: '1rem',
+                    fontWeight: 700,
+                    backgroundColor: '#0284c7',
+                    borderColor: '#0284c7',
+                  }}
+                >
+                  Review Received Complaints &rarr;
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/citizen-dashboard"
+                  className="btn"
+                  style={{
+                    padding: '0.85rem 1.8rem',
+                    fontSize: '1rem',
+                    fontWeight: 800,
+                    backgroundColor: '#f59e0b',
+                    color: '#0f172a',
+                  }}
+                >
+                  <Vote size={18} /> Open Voting Citizen Audit Portal
+                </Link>
+                <Link
+                  to="/file-complaint"
+                  className="btn btn-primary"
+                  style={{
+                    padding: '0.85rem 1.8rem',
+                    fontSize: '1rem',
+                    fontWeight: 700,
+                    backgroundColor: '#0284c7',
+                    borderColor: '#0284c7',
+                  }}
+                >
+                  File Complaint Now
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </section>

@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const generateToken = (id, role) => {
   return jwt.sign(
     { id, role },
-    process.env.JWT_SECRET || 'mahitsetu_default_secret',
+    process.env.JWT_SECRET || 'mahitsetu_super_secret_jwt_key_2026_dev_env',
     {
       expiresIn: process.env.JWT_EXPIRE || '7d',
     }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   Shield,
@@ -17,6 +18,8 @@ import {
   RefreshCw,
   ArrowLeft,
   X,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import { complaintService } from '../../services/complaintService';
 import { syncService } from '../../services/syncService';
@@ -24,14 +27,25 @@ import { dummyComplaints } from '../../data/dummyData';
 import {
   AUTHORITY_DEPARTMENTS,
   JURISDICTION_HIERARCHY,
-  getProjectsForJurisdiction,
+  resolveUserDepartmentId,
 } from '../../data/authorityHierarchy';
 import Badge from '../../components/common/Badge';
 
 const AdminDashboard = () => {
   const { user, authorityWorkspace, updateAuthorityWorkspace } = useAuth();
-  const [activeTab, setActiveTab] = useState('projects');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'complaints' ? 'complaints' : 'projects';
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [complaints, setComplaints] = useState(dummyComplaints);
+
+  useEffect(() => {
+    const urlTab = searchParams.get('tab');
+    if (urlTab === 'complaints') {
+      setActiveTab('complaints');
+    } else if (urlTab === 'projects') {
+      setActiveTab('projects');
+    }
+  }, [searchParams]);
 
   // Sync tick for real-time Authority <-> Citizen updates
   const [syncTick, setSyncTick] = useState(0);
@@ -41,10 +55,19 @@ const AdminDashboard = () => {
     note: '',
     amountLakhs: '',
     photoCaption: '',
+    photoUrl: '',
     gps: '15.8497° N, 74.4977° E',
     certType: 'Quality Inspection Certificate',
+    docFileName: '',
     billTitle: '',
+    title: '',
+    contractor: '',
+    sanctionOrder: '',
+    budgetLakhs: '',
+    utilizedLakhs: '',
+    status: 'In Progress',
   });
+  const [editingItem, setEditingItem] = useState(null); // { listField, id, title, note }
 
   // New Project State
   const [newProject, setNewProject] = useState({
@@ -53,7 +76,10 @@ const AdminDashboard = () => {
     sanctionedBudget: '',
     sanctionOrderNo: '',
     contractor: '',
+    targetDistrictId: 'belagavi',
+    targetTalukaId: '',
   });
+  const [projectSearch, setProjectSearch] = useState('');
 
   // Complaint resolution modal / form
   const [selectedComplaint, setSelectedComplaint] = useState(null);
@@ -88,14 +114,23 @@ const AdminDashboard = () => {
     };
   }, []);
 
+  const isDepartmentOfficial = user?.role === 'official';
+  const lockedUserDeptId = useMemo(() => resolveUserDepartmentId(user), [user]);
+  const effectiveDeptId = isDepartmentOfficial
+    ? lockedUserDeptId || authorityWorkspace.departmentId || 'PWD'
+    : authorityWorkspace.departmentId;
+
   const selectedDept = useMemo(
-    () => AUTHORITY_DEPARTMENTS.find((d) => d.id === authorityWorkspace.departmentId) || null,
-    [authorityWorkspace.departmentId]
+    () => AUTHORITY_DEPARTMENTS.find((d) => d.id === effectiveDeptId) || null,
+    [effectiveDeptId]
   );
 
+  const effectiveDistrictId = authorityWorkspace.districtId || 'ALL';
+  const isAllDistricts = effectiveDistrictId === 'ALL';
+
   const selectedDistrict = useMemo(
-    () => JURISDICTION_HIERARCHY.find((d) => d.id === authorityWorkspace.districtId) || null,
-    [authorityWorkspace.districtId]
+    () => (!isAllDistricts ? JURISDICTION_HIERARCHY.find((d) => d.id === effectiveDistrictId) || null : null),
+    [effectiveDistrictId, isAllDistricts]
   );
 
   const selectedTaluk = useMemo(
@@ -109,23 +144,43 @@ const AdminDashboard = () => {
   );
 
   // Current level determination
-  const currentLevel = selectedGP
+  const currentLevel = isAllDistricts
+    ? 'statewide'
+    : selectedGP
     ? 'gram_panchayat'
     : selectedTaluk
     ? 'taluka'
-    : selectedDistrict
-    ? 'district'
-    : null;
+    : 'district';
 
   const projects = useMemo(() => {
-    if (!selectedDept || !selectedDistrict) return [];
-    return syncService.getSyncedProjectsForJurisdiction({
+    if (!selectedDept) return [];
+    const list = syncService.getSyncedProjectsForJurisdiction({
       departmentId: selectedDept.id,
-      districtId: selectedDistrict.id,
+      districtId: effectiveDistrictId,
       talukaId: selectedTaluk?.id || '',
       gramPanchayatId: selectedGP?.id || '',
     });
-  }, [selectedDept, selectedDistrict, selectedTaluk, selectedGP, syncTick]);
+    if (!projectSearch.trim()) return list;
+    const q = projectSearch.toLowerCase();
+    return list.filter(
+      (p) =>
+        p.title?.toLowerCase().includes(q) ||
+        p.districtName?.toLowerCase().includes(q) ||
+        p.sanctionOrder?.toLowerCase().includes(q) ||
+        p.contractor?.toLowerCase().includes(q) ||
+        p.id?.toLowerCase().includes(q)
+    );
+  }, [selectedDept, effectiveDistrictId, selectedTaluk, selectedGP, syncTick, projectSearch]);
+
+  const deptComplaints = useMemo(() => {
+    if (!selectedDept) return complaints;
+    return complaints.filter((c) => {
+      const cDept = resolveUserDepartmentId({
+        department: c.department || c.project?.department,
+      });
+      return !cDept || cDept === selectedDept.id;
+    });
+  }, [complaints, selectedDept]);
 
   const stats = useMemo(() => {
     const totalBudget = projects.reduce((acc, p) => acc + (p.budgetLakhs || 0), 0);
@@ -149,14 +204,23 @@ const AdminDashboard = () => {
 
   const openActionModal = (type, project) => {
     setActionModal({ type, project });
+    setEditingItem(null);
     setModalInput({
       progress: project.progress || 0,
       note: project.auditNotes || '',
       amountLakhs: '',
       photoCaption: '',
+      photoUrl: '',
       gps: '15.8497° N, 74.4977° E',
       certType: 'Quality Inspection Certificate',
+      docFileName: '',
       billTitle: '',
+      title: project.title || '',
+      contractor: project.contractor || '',
+      sanctionOrder: project.sanctionOrder || '',
+      budgetLakhs: project.budgetLakhs ?? '',
+      utilizedLakhs: project.utilizedLakhs ?? '',
+      status: project.status || 'In Progress',
     });
   };
 
@@ -165,7 +229,21 @@ const AdminDashboard = () => {
     if (!actionModal) return;
     const { type, project } = actionModal;
 
-    if (type === 'progress') {
+    if (type === 'edit_project') {
+      const nextBudget = Number(modalInput.budgetLakhs);
+      const nextUtil = Number(modalInput.utilizedLakhs);
+      const nextProg = Math.min(100, Math.max(0, Number(modalInput.progress)));
+      syncService.updateProject(project.id, {
+        title: modalInput.title.trim() || project.title,
+        contractor: modalInput.contractor.trim() || project.contractor,
+        sanctionOrder: modalInput.sanctionOrder.trim() || project.sanctionOrder,
+        budgetLakhs: Number.isFinite(nextBudget) && nextBudget > 0 ? nextBudget : project.budgetLakhs,
+        utilizedLakhs: Number.isFinite(nextUtil) && nextUtil >= 0 ? nextUtil : project.utilizedLakhs,
+        progress: Number.isFinite(nextProg) ? nextProg : project.progress,
+        status: modalInput.status || project.status,
+        auditNotes: modalInput.note || project.auditNotes,
+      });
+    } else if (type === 'progress') {
       const nextProg = Math.min(100, Math.max(0, Number(modalInput.progress)));
       syncService.updateProject(project.id, {
         progress: nextProg,
@@ -192,14 +270,14 @@ const AdminDashboard = () => {
       });
     } else if (type === 'certificate') {
       syncService.addCertificate(project.id, {
-        title: modalInput.certType,
-        note: modalInput.note || 'Official certificate issued & published',
+        title: modalInput.docFileName ? `${modalInput.certType} (${modalInput.docFileName})` : modalInput.certType,
+        note: modalInput.note || 'Official document / certificate published',
       });
     } else if (type === 'photo') {
       syncService.addSitePhoto(project.id, {
         caption: modalInput.photoCaption || 'Work-done geotagged site photo',
         gps: modalInput.gps || '15.8497° N, 74.4977° E',
-        url: 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=800&q=80',
+        url: modalInput.photoUrl || 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=800&q=80',
       });
     } else if (type === 'audit') {
       syncService.updateProject(project.id, {
@@ -210,9 +288,24 @@ const AdminDashboard = () => {
     setActionModal(null);
   };
 
+  const liveModalProject = actionModal
+    ? projects.find((p) => p.id === actionModal.project.id) || actionModal.project
+    : null;
+
   const handleUpdateComplaintStatus = async (e) => {
     e.preventDefault();
     if (!selectedComplaint) return;
+
+    try {
+      await complaintService.updateStatus(selectedComplaint._id, {
+        status: statusUpdate.status,
+        note: statusUpdate.actionTaken,
+        actionTaken: statusUpdate.actionTaken,
+      });
+    } catch {
+      // Fallback to local sync store for offline / sample complaints
+    }
+
     syncService.resolveComplaint(selectedComplaint._id, {
       status: statusUpdate.status,
       actionTaken: statusUpdate.actionTaken,
@@ -235,8 +328,190 @@ const AdminDashboard = () => {
     setSelectedComplaint(null);
   };
 
+  const renderReceivedComplaintsList = () => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div
+        style={{
+          backgroundColor: '#fffbeb',
+          border: '1px solid #fde68a',
+          color: '#92400e',
+          padding: '0.75rem 1rem',
+          borderRadius: '8px',
+          fontSize: '0.84rem',
+          fontWeight: 600,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.5rem',
+        }}
+      >
+        <span>
+          <strong>
+            {selectedDept ? `${selectedDept.shortName} ` : ''}Received Citizen Complaints Inbox ({deptComplaints.length}):
+          </strong>{' '}
+          Review complaints submitted by citizens, record official inspection actions, and update complaint status.
+        </span>
+      </div>
+
+      {deptComplaints.length === 0 ? (
+        <div className="card" style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>
+          No citizen complaints received for this department yet.
+        </div>
+      ) : (
+        deptComplaints.map((c) => (
+          <div key={c._id} className="card" style={{ padding: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+            <div style={{ flex: 1, minWidth: '240px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.3rem', flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 700, fontSize: '0.8rem', color: '#0284c7' }}>{c.trackingId}</span>
+                <Badge status={c.status} />
+                {c.category && (
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#b45309', backgroundColor: '#fef3c7', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
+                    {c.category}
+                  </span>
+                )}
+              </div>
+              <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f294a', marginBottom: '0.25rem' }}>
+                {c.subject || c.title}
+              </h4>
+              <p style={{ fontSize: '0.84rem', color: '#64748b', margin: '0 0 0.4rem' }}>{c.description}</p>
+              <div style={{ fontSize: '0.76rem', color: '#475569', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                {c.project?.title && <span><strong>Project:</strong> {c.project.title}</span>}
+                {c.citizenContact?.name && <span><strong>Citizen:</strong> {c.citizenContact.name}</span>}
+                {c.locationGeo?.district && <span><strong>Location:</strong> {c.locationGeo.district}</span>}
+                {c.actionTaken && <span style={{ color: '#047857' }}><strong>Action Taken:</strong> {c.actionTaken}</span>}
+              </div>
+            </div>
+            <button
+              className="btn btn-primary"
+              style={{ fontSize: '0.82rem' }}
+              onClick={() => {
+                setSelectedComplaint(c);
+                setStatusUpdate({
+                  status: c.status === 'Submitted' ? 'Under Investigation' : (c.status || 'Resolved'),
+                  actionTaken: c.actionTaken || '',
+                  rectificationPhoto: c.rectificationPhoto || '',
+                  clearanceCertificate: c.clearanceCertificate || '',
+                });
+              }}
+            >
+              Review &amp; Update Status
+            </button>
+          </div>
+        ))
+      )}
+    </div>
+  );
+
   // ============================================================================
-  // ONBOARDING STEP 1: DEPARTMENT SELECTION
+  // DIRECT VIEW: RECEIVED CITIZEN COMPLAINTS (Admin without selected dept)
+  // ============================================================================
+  if (activeTab === 'complaints' && !selectedDept) {
+    return (
+      <div className="container" style={{ paddingTop: '2rem', paddingBottom: '4rem', maxWidth: '1040px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.5rem' }}>
+          <div>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f294a', margin: 0 }}>
+              Officer Dashboard — Received Citizen Complaints
+            </h1>
+            <p style={{ color: '#475569', fontSize: '0.9rem', marginTop: '0.25rem' }}>
+              Signed in as <strong>{user?.name || 'Authority Officer'}</strong>
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => {
+              setActiveTab('projects');
+              setSearchParams({});
+            }}
+            style={{ fontSize: '0.84rem' }}
+          >
+            <ArrowLeft size={15} /> Back to Department Workspace
+          </button>
+        </div>
+
+        {renderReceivedComplaintsList()}
+
+        {selectedComplaint && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(15, 23, 42, 0.55)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 1000,
+              padding: '1rem',
+            }}
+          >
+            <div className="card" style={{ maxWidth: '460px', width: '100%', padding: '1.5rem', backgroundColor: '#ffffff' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f294a', marginBottom: '0.75rem' }}>
+                Update Complaint: {selectedComplaint.trackingId}
+              </h3>
+              <form onSubmit={handleUpdateComplaintStatus} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                <div>
+                  <label className="form-label">New Status</label>
+                  <select
+                    className="form-select"
+                    value={statusUpdate.status}
+                    onChange={(e) => setStatusUpdate({ ...statusUpdate, status: e.target.value })}
+                  >
+                    <option value="Under Review">Under Review</option>
+                    <option value="Site Inspection Scheduled">Site Inspection Scheduled</option>
+                    <option value="Under Investigation">Under Investigation</option>
+                    <option value="Resolved">Resolved</option>
+                    <option value="Rejected">Rejected</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">Action Taken / Remarks</label>
+                  <textarea
+                    rows="2"
+                    className="form-textarea"
+                    value={statusUpdate.actionTaken}
+                    onChange={(e) => setStatusUpdate({ ...statusUpdate, actionTaken: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Attach Work Done / Rectification Photo</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g., rectification-site-photo.jpg"
+                    value={statusUpdate.rectificationPhoto}
+                    onChange={(e) => setStatusUpdate({ ...statusUpdate, rectificationPhoto: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Attach Verified Clearance Certificate</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g., Clearance-Cert-2026-09.pdf"
+                    value={statusUpdate.clearanceCertificate}
+                    onChange={(e) => setStatusUpdate({ ...statusUpdate, clearanceCertificate: e.target.value })}
+                  />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                  <button type="button" className="btn btn-outline" onClick={() => setSelectedComplaint(null)}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn btn-primary">
+                    Update Complaint
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // ONBOARDING STEP 1: DEPARTMENT SELECTION (Super Admin / Auditor only)
   // ============================================================================
   if (!selectedDept) {
     return (
@@ -261,9 +536,31 @@ const AdminDashboard = () => {
           <h1 style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f294a', marginBottom: '0.4rem' }}>
             Select Your Government Department
           </h1>
-          <p style={{ color: '#475569', fontSize: '0.95rem', maxWidth: '620px', margin: '0 auto' }}>
-            Welcome, <strong>{user?.name || 'Authority Officer'}</strong>. Choose the department you are supervising to load its jurisdiction hierarchy and sanctioned works.
+          <p style={{ color: '#475569', fontSize: '0.95rem', maxWidth: '620px', margin: '0 auto 1rem' }}>
+            Welcome, <strong>{user?.name || 'Authority Officer'}</strong>. Choose the department you are supervising to load its jurisdiction hierarchy, or view received citizen complaints directly.
           </p>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('complaints');
+              setSearchParams({ tab: 'complaints' });
+            }}
+            style={{
+              backgroundColor: '#fffbeb',
+              color: '#b45309',
+              border: '1px solid #f59e0b',
+              borderRadius: '8px',
+              padding: '0.5rem 1rem',
+              fontSize: '0.84rem',
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+            }}
+          >
+            <AlertCircle size={15} /> Received Citizen Complaints ({complaints.length}) &rarr;
+          </button>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: '1.25rem' }}>
@@ -273,7 +570,7 @@ const AdminDashboard = () => {
               onClick={() =>
                 updateAuthorityWorkspace({
                   departmentId: dept.id,
-                  districtId: '',
+                  districtId: 'ALL',
                   talukaId: '',
                   gramPanchayatId: '',
                 })
@@ -319,99 +616,7 @@ const AdminDashboard = () => {
   }
 
   // ============================================================================
-  // ONBOARDING STEP 2: DISTRICT SELECTION
-  // ============================================================================
-  if (!selectedDistrict) {
-    return (
-      <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem', maxWidth: '920px' }}>
-        <div style={{ marginBottom: '1.5rem' }}>
-          <button
-            onClick={() => updateAuthorityWorkspace({ departmentId: '' })}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              background: 'none',
-              border: '1px solid #cbd5e1',
-              borderRadius: '0.5rem',
-              padding: '0.4rem 0.75rem',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              color: '#334155',
-              cursor: 'pointer',
-            }}
-          >
-            <ArrowLeft size={14} /> Change Department ({selectedDept.shortName})
-          </button>
-        </div>
-
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              backgroundColor: selectedDept.bg,
-              color: selectedDept.accent,
-              padding: '0.35rem 0.85rem',
-              borderRadius: '9999px',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              marginBottom: '0.75rem',
-            }}
-          >
-            <MapPin size={14} /> {selectedDept.name} • STEP 2 OF 2
-          </div>
-          <h1 style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f294a', marginBottom: '0.4rem' }}>
-            Select District Jurisdiction
-          </h1>
-          <p style={{ color: '#475569', fontSize: '0.94rem', maxWidth: '600px', margin: '0 auto' }}>
-            Start at the District level to inspect major infrastructure works, then drill down to Taluka and Gram Panchayat for local works.
-          </p>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-          {JURISDICTION_HIERARCHY.map((dist) => (
-            <button
-              key={dist.id}
-              onClick={() =>
-                updateAuthorityWorkspace({
-                  districtId: dist.id,
-                  talukaId: '',
-                  gramPanchayatId: '',
-                })
-              }
-              style={{
-                textAlign: 'left',
-                backgroundColor: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: '0.75rem',
-                padding: '1.25rem',
-                cursor: 'pointer',
-                boxShadow: '0 2px 8px rgba(15, 41, 74, 0.05)',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <MapPin size={18} color="#0284c7" />
-                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>
-                  {dist.taluks.length} Talukas
-                </span>
-              </div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f294a', marginBottom: '0.25rem' }}>
-                {dist.name}
-              </h3>
-              <p style={{ fontSize: '0.8rem', color: '#64748b', margin: 0 }}>
-                View District Major Works &rarr;
-              </p>
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  // ============================================================================
-  // MAIN AUTHORITY WORKSPACE (CASCADING JURISDICTION + LEVEL-BASED PROJECTS)
+  // MAIN WORKSPACE: DEPARTMENT-SCOPED PROJECTS, DOCS/PHOTOS & COMPLAINTS
   // ============================================================================
   return (
     <div className="container" style={{ paddingTop: '2rem', paddingBottom: '4rem' }}>
@@ -453,29 +658,31 @@ const AdminDashboard = () => {
           </h1>
         </div>
 
-        <button
-          onClick={() =>
-            updateAuthorityWorkspace({ departmentId: '', districtId: '', talukaId: '', gramPanchayatId: '' })
-          }
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            backgroundColor: 'rgba(255,255,255,0.12)',
-            color: '#ffffff',
-            border: '1px solid rgba(255,255,255,0.25)',
-            borderRadius: '0.5rem',
-            padding: '0.5rem 0.9rem',
-            fontSize: '0.82rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
-          <RefreshCw size={14} /> Change Department
-        </button>
+        {!isDepartmentOfficial && (
+          <button
+            onClick={() =>
+              updateAuthorityWorkspace({ departmentId: '', districtId: 'ALL', talukaId: '', gramPanchayatId: '' })
+            }
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              backgroundColor: 'rgba(255,255,255,0.12)',
+              color: '#ffffff',
+              border: '1px solid rgba(255,255,255,0.25)',
+              borderRadius: '0.5rem',
+              padding: '0.5rem 0.9rem',
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <RefreshCw size={14} /> Change Department
+          </button>
+        )}
       </div>
 
-      {/* Step-by-Step Cascading Jurisdiction Selector */}
+      {/* Step-by-Step Cascading Jurisdiction Filter */}
       <div
         className="card"
         style={{
@@ -485,20 +692,30 @@ const AdminDashboard = () => {
           border: '1px solid #e2e8f0',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.85rem', fontSize: '0.82rem', fontWeight: 700, color: '#0f294a' }}>
-          <Layers size={16} color="#0284c7" />
-          CASCADING JURISDICTION SELECTOR (DISTRICT &rarr; TALUKA &rarr; GRAM PANCHAYAT)
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', fontWeight: 700, color: '#0f294a' }}>
+            <Layers size={16} color="#0284c7" />
+            {selectedDept.shortName.toUpperCase()} JURISDICTION FILTER (ALL DISTRICTS &rarr; DISTRICT &rarr; TALUKA &rarr; GRAM PANCHAYAT)
+          </div>
+          <input
+            type="text"
+            className="form-control"
+            placeholder={`Search ${selectedDept.shortName} projects, districts, sanction no...`}
+            value={projectSearch}
+            onChange={(e) => setProjectSearch(e.target.value)}
+            style={{ maxWidth: '300px', padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
+          />
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem' }}>
           {/* 1. District */}
           <div>
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', marginBottom: '0.3rem' }}>
-              1. District (Major Works)
+              1. District Scope
             </label>
             <select
               className="form-select"
-              value={authorityWorkspace.districtId}
+              value={effectiveDistrictId}
               onChange={(e) =>
                 updateAuthorityWorkspace({
                   districtId: e.target.value,
@@ -507,6 +724,7 @@ const AdminDashboard = () => {
                 })
               }
             >
+              <option value="ALL">All 31 Districts (Entire State)</option>
               {JURISDICTION_HIERARCHY.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
@@ -522,6 +740,7 @@ const AdminDashboard = () => {
             </label>
             <select
               className="form-select"
+              disabled={isAllDistricts}
               value={authorityWorkspace.talukaId}
               onChange={(e) =>
                 updateAuthorityWorkspace({
@@ -530,8 +749,10 @@ const AdminDashboard = () => {
                 })
               }
             >
-              <option value="">All Talukas (District Major View)</option>
-              {selectedDistrict.taluks.map((t) => (
+              <option value="">
+                {isAllDistricts ? 'Select a District to filter Talukas' : 'All Talukas (District Major View)'}
+              </option>
+              {selectedDistrict?.taluks.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
                 </option>
@@ -570,7 +791,9 @@ const AdminDashboard = () => {
       {/* Dynamic Level-Based Stats */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
         <div className="card" style={{ padding: '1rem 1.25rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Active Works ({currentLevel === 'district' ? 'Major' : 'Local/Micro'})</div>
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>
+            Active {selectedDept.shortName} Works ({currentLevel === 'statewide' ? 'All 31 Districts' : currentLevel === 'district' ? 'District' : 'Local/Micro'})
+          </div>
           <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f294a', marginTop: '0.2rem' }}>{stats.count}</div>
         </div>
         <div className="card" style={{ padding: '1rem 1.25rem' }}>
@@ -584,7 +807,7 @@ const AdminDashboard = () => {
           </div>
         </div>
         <div className="card" style={{ padding: '1rem 1.25rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Grievances / Flagged</div>
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Complaints / Flagged</div>
           <div style={{ fontSize: '1.5rem', fontWeight: 800, color: stats.flaggedCount > 0 ? '#dc2626' : '#0f294a', marginTop: '0.2rem' }}>
             {stats.totalGrievances} <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#dc2626' }}>({stats.flaggedCount} flagged)</span>
           </div>
@@ -607,7 +830,7 @@ const AdminDashboard = () => {
             cursor: 'pointer',
           }}
         >
-          Jurisdiction Projects ({projects.length})
+          {selectedDept.shortName} Projects ({projects.length})
         </button>
         <button
           onClick={() => setActiveTab('complaints')}
@@ -623,7 +846,7 @@ const AdminDashboard = () => {
             cursor: 'pointer',
           }}
         >
-          Citizen Grievances ({complaints.length})
+          Received Citizen Complaints ({deptComplaints.length})
         </button>
         <button
           onClick={() => setActiveTab('create')}
@@ -639,7 +862,7 @@ const AdminDashboard = () => {
             cursor: 'pointer',
           }}
         >
-          + Sanction New Work
+          + Add / Sanction {selectedDept.shortName} Work
         </button>
       </div>
 
@@ -658,11 +881,13 @@ const AdminDashboard = () => {
                   fontWeight: 800,
                 }}
               >
-                {currentLevel === 'district'
-                  ? 'DISTRICT LEVEL — MAJOR INFRASTRUCTURE'
+                {currentLevel === 'statewide'
+                  ? `${selectedDept.shortName.toUpperCase()} — ALL 31 DISTRICTS (STATEWIDE WORKS)`
+                  : currentLevel === 'district'
+                  ? `${selectedDistrict?.name?.toUpperCase()} DISTRICT — MAJOR INFRASTRUCTURE`
                   : currentLevel === 'taluka'
-                  ? `TALUKA LEVEL (${selectedTaluk.name.toUpperCase()}) — LOCAL WORKS`
-                  : `GRAM PANCHAYAT (${selectedGP.name.toUpperCase()}) — MICRO WORKS`}
+                  ? `TALUKA LEVEL (${selectedTaluk?.name?.toUpperCase()}) — LOCAL WORKS`
+                  : `GRAM PANCHAYAT (${selectedGP?.name?.toUpperCase()}) — MICRO WORKS`}
               </span>
             </div>
           </div>
@@ -674,16 +899,21 @@ const AdminDashboard = () => {
                 <div key={p.id} className="card" style={{ padding: '1.35rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b' }}>{p.id} • {p.sanctionOrder}</span>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b' }}>
+                        {p.districtName ? `${p.districtName} • ` : ''}{p.id} • {p.sanctionOrder}
+                      </span>
                       <Badge status={p.status} />
                     </div>
 
-                    <h3 style={{ fontSize: '1.02rem', fontWeight: 700, color: '#0f294a', marginBottom: '0.5rem', lineHeight: 1.35 }}>
+                    <h3 style={{ fontSize: '1.02rem', fontWeight: 700, color: '#0f294a', marginBottom: '0.45rem', lineHeight: 1.35 }}>
                       {p.title}
                     </h3>
 
-                    <div style={{ fontSize: '0.82rem', color: '#475569', marginBottom: '0.75rem' }}>
+                    <div style={{ fontSize: '0.82rem', color: '#475569', marginBottom: '0.45rem' }}>
                       <strong>Contractor:</strong> {p.contractor}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: '#0369a1', fontWeight: 600, marginBottom: '0.65rem' }}>
+                      Photos: {p.photos?.length || 0} • Docs &amp; Bills: {(p.certificates?.length || 0) + (p.materialBills?.length || 0) + (p.verifiedBills?.length || 0)}
                     </div>
 
                     {/* Budget & Utilization */}
@@ -721,13 +951,13 @@ const AdminDashboard = () => {
                     )}
                   </div>
 
-                  {/* Full Authority Upload & Audit Actions */}
+                  {/* Full Authority Upload, Update & Delete Actions */}
                   <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', paddingTop: '0.75rem', borderTop: '1px solid #f1f5f9' }}>
                     <button className="btn btn-primary" style={{ fontSize: '0.74rem', padding: '0.32rem 0.6rem' }} onClick={() => openActionModal('photo', p)}>
-                      Geotagged Photo
+                      + Photo / Evidence
                     </button>
                     <button className="btn btn-outline" style={{ fontSize: '0.74rem', padding: '0.32rem 0.6rem' }} onClick={() => openActionModal('certificate', p)}>
-                      Certificate
+                      + Document
                     </button>
                     <button className="btn btn-outline" style={{ fontSize: '0.74rem', padding: '0.32rem 0.6rem' }} onClick={() => openActionModal('material_bill', p)}>
                       Material Bill
@@ -735,11 +965,28 @@ const AdminDashboard = () => {
                     <button className="btn btn-outline" style={{ fontSize: '0.74rem', padding: '0.32rem 0.6rem' }} onClick={() => openActionModal('verified_bill', p)}>
                       Verified Bill
                     </button>
+                    <button className="btn btn-outline" style={{ fontSize: '0.74rem', padding: '0.32rem 0.6rem' }} onClick={() => openActionModal('manage_evidence', p)}>
+                      Manage Docs &amp; Photos ({(p.photos?.length || 0) + (p.certificates?.length || 0) + (p.materialBills?.length || 0) + (p.verifiedBills?.length || 0)})
+                    </button>
+                    <button className="btn btn-outline" style={{ fontSize: '0.74rem', padding: '0.32rem 0.6rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }} onClick={() => openActionModal('edit_project', p)}>
+                      <Pencil size={12} /> Edit Info
+                    </button>
                     <button className="btn btn-outline" style={{ fontSize: '0.74rem', padding: '0.32rem 0.6rem' }} onClick={() => openActionModal('progress', p)}>
                       Update Progress
                     </button>
                     <button className="btn btn-outline" style={{ fontSize: '0.74rem', padding: '0.32rem 0.6rem' }} onClick={() => openActionModal('audit', p)}>
                       Audit Log ({p.grievancesCount})
+                    </button>
+                    <button
+                      className="btn btn-outline"
+                      style={{ fontSize: '0.74rem', padding: '0.32rem 0.6rem', color: '#dc2626', borderColor: '#fecaca', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+                      onClick={() => {
+                        if (window.confirm(`Delete "${p.title}" from ${selectedDept.shortName}?`)) {
+                          syncService.deleteProject(p.id);
+                        }
+                      }}
+                    >
+                      <Trash2 size={12} /> Delete
                     </button>
                   </div>
                 </div>
@@ -749,60 +996,86 @@ const AdminDashboard = () => {
         </div>
       )}
 
-      {/* TAB 2: CITIZEN GRIEVANCES */}
-      {activeTab === 'complaints' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {complaints.map((c) => (
-            <div key={c._id} className="card" style={{ padding: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.3rem' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.8rem', color: '#0284c7' }}>{c.trackingId}</span>
-                  <Badge status={c.status} />
-                </div>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f294a', marginBottom: '0.25rem' }}>{c.title}</h4>
-                <p style={{ fontSize: '0.84rem', color: '#64748b', margin: 0 }}>{c.description}</p>
-              </div>
-              <button className="btn btn-primary" style={{ fontSize: '0.82rem' }} onClick={() => setSelectedComplaint(c)}>
-                Review &amp; Update
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+      {/* TAB 2: RECEIVED CITIZEN COMPLAINTS */}
+      {activeTab === 'complaints' && renderReceivedComplaintsList()}
 
-      {/* TAB 3: SANCTION NEW WORK */}
+      {/* TAB 3: ADD / SANCTION DEPARTMENT WORK */}
       {activeTab === 'create' && (
         <div className="card" style={{ maxWidth: '680px', padding: '1.75rem' }}>
           <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f294a', marginBottom: '1rem' }}>
-            Sanction New Work ({selectedDept.shortName} — {selectedGP?.name || selectedTaluk?.name || selectedDistrict.name})
+            Add New {selectedDept.name} Project
           </h3>
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              const chosenDistrictId = !isAllDistricts
+                ? effectiveDistrictId
+                : newProject.targetDistrictId || 'belagavi';
+              const chosenDistObj = JURISDICTION_HIERARCHY.find((d) => d.id === chosenDistrictId);
+              const chosenTalukId = selectedTaluk?.id || newProject.targetTalukaId || '';
               syncService.addCustomProject({
                 title: newProject.title,
+                description: newProject.description,
                 department: selectedDept.id,
-                districtId: selectedDistrict.id,
-                talukaId: selectedTaluk?.id || undefined,
+                districtId: chosenDistrictId,
+                districtName: chosenDistObj?.name || chosenDistrictId,
+                talukaId: chosenTalukId || undefined,
                 gramPanchayatId: selectedGP?.id || undefined,
-                level: selectedGP ? 'gram_panchayat' : selectedTaluk ? 'taluka' : 'district',
-                scale: selectedGP || selectedTaluk ? 'Local / Micro Work' : 'Major Infrastructure',
+                level: selectedGP ? 'gram_panchayat' : chosenTalukId ? 'taluka' : 'district',
+                scale: selectedGP || chosenTalukId ? 'Local / Micro Work' : 'Major Infrastructure',
                 budgetLakhs: Number(newProject.sanctionedBudget) || 25,
                 sanctionOrder: newProject.sanctionOrderNo,
                 contractor: newProject.contractor,
               });
-              setNewProject({ title: '', description: '', sanctionedBudget: '', sanctionOrderNo: '', contractor: '' });
+              setNewProject({
+                title: '',
+                description: '',
+                sanctionedBudget: '',
+                sanctionOrderNo: '',
+                contractor: '',
+                targetDistrictId: chosenDistrictId,
+                targetTalukaId: '',
+              });
               setActiveTab('projects');
             }}
             style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
           >
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div>
+                <label className="form-label">District</label>
+                <select
+                  className="form-select"
+                  value={!isAllDistricts ? effectiveDistrictId : newProject.targetDistrictId}
+                  disabled={!isAllDistricts}
+                  onChange={(e) =>
+                    setNewProject({ ...newProject, targetDistrictId: e.target.value, targetTalukaId: '' })
+                  }
+                >
+                  {JURISDICTION_HIERARCHY.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Department (Assigned)</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={selectedDept.name}
+                  readOnly
+                  style={{ backgroundColor: '#f1f5f9', fontWeight: 700 }}
+                />
+              </div>
+            </div>
             <div>
               <label className="form-label">Project / Work Title</label>
               <input
                 type="text"
                 required
                 className="form-input"
-                placeholder="e.g., Village CC Road & Drainage Construction"
+                placeholder={`e.g., ${selectedDept.shortName} Road / Infrastructure Package`}
                 value={newProject.title}
                 onChange={(e) => setNewProject({ ...newProject, title: e.target.value })}
               />
@@ -863,17 +1136,21 @@ const AdminDashboard = () => {
             padding: '1rem',
           }}
         >
-          <div className="card" style={{ maxWidth: '460px', width: '100%', padding: '1.5rem', backgroundColor: '#ffffff' }}>
+          <div className="card" style={{ maxWidth: actionModal.type === 'manage_evidence' ? '640px' : '480px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.5rem', backgroundColor: '#ffffff' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f294a', margin: 0 }}>
-                {actionModal.type === 'progress'
+                {actionModal.type === 'edit_project'
+                  ? 'Update Project Information'
+                  : actionModal.type === 'manage_evidence'
+                  ? 'Manage Documents, Bills & Photo Evidence'
+                  : actionModal.type === 'progress'
                   ? 'Update Physical Progress'
                   : actionModal.type === 'material_bill'
                   ? 'Upload Material & Requirement Bill'
                   : actionModal.type === 'verified_bill'
                   ? 'Upload Verified Financial Bill'
                   : actionModal.type === 'certificate'
-                  ? 'Upload Official Certificate'
+                  ? 'Upload Official Document / Certificate'
                   : actionModal.type === 'photo'
                   ? 'Upload Work-Done & Geotagged Photo'
                   : 'Inspection & Audit Log'}
@@ -883,9 +1160,221 @@ const AdminDashboard = () => {
               </button>
             </div>
             <p style={{ fontSize: '0.82rem', color: '#475569', marginBottom: '1rem' }}>
-              <strong>{actionModal.project.title}</strong>
+              <strong>{liveModalProject?.title}</strong>
             </p>
+
+            {actionModal.type === 'manage_evidence' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {[
+                  { key: 'photos', label: 'Geotagged Photos & Site Evidence', addType: 'photo' },
+                  { key: 'certificates', label: 'Official Documents & Certificates', addType: 'certificate' },
+                  { key: 'materialBills', label: 'Material & Requirement Bills', addType: 'material_bill' },
+                  { key: 'verifiedBills', label: 'Verified Payment Vouchers', addType: 'verified_bill' },
+                ].map((section) => {
+                  const items = liveModalProject?.[section.key] || [];
+                  return (
+                    <div key={section.key} style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.85rem', backgroundColor: '#f8fafc' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                        <strong style={{ fontSize: '0.84rem', color: '#0f294a' }}>
+                          {section.label} ({items.length})
+                        </strong>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          style={{ fontSize: '0.72rem', padding: '0.2rem 0.55rem' }}
+                          onClick={() => openActionModal(section.addType, liveModalProject)}
+                        >
+                          + Add
+                        </button>
+                      </div>
+                      {items.length === 0 ? (
+                        <div style={{ fontSize: '0.78rem', color: '#64748b' }}>No records uploaded yet.</div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                          {items.map((item) => (
+                            <div
+                              key={item.id}
+                              style={{
+                                backgroundColor: '#ffffff',
+                                border: '1px solid #e2e8f0',
+                                borderRadius: '6px',
+                                padding: '0.55rem 0.7rem',
+                                fontSize: '0.8rem',
+                              }}
+                            >
+                              {editingItem?.id === item.id && editingItem?.listField === section.key ? (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                                  <input
+                                    type="text"
+                                    className="form-input"
+                                    value={editingItem.title}
+                                    onChange={(e) => setEditingItem({ ...editingItem, title: e.target.value })}
+                                    placeholder={section.key === 'photos' ? 'Caption' : 'Title'}
+                                  />
+                                  <input
+                                    type="text"
+                                    className="form-input"
+                                    value={editingItem.note}
+                                    onChange={(e) => setEditingItem({ ...editingItem, note: e.target.value })}
+                                    placeholder={section.key === 'photos' ? 'GPS Coordinates' : 'Remarks / Note'}
+                                  />
+                                  <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                                    <button type="button" className="btn btn-outline" style={{ fontSize: '0.72rem', padding: '0.2rem 0.5rem' }} onClick={() => setEditingItem(null)}>
+                                      Cancel
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-primary"
+                                      style={{ fontSize: '0.72rem', padding: '0.2rem 0.5rem' }}
+                                      onClick={() => {
+                                        const patch =
+                                          section.key === 'photos'
+                                            ? { caption: editingItem.title, gps: editingItem.note }
+                                            : { title: editingItem.title, note: editingItem.note };
+                                        syncService.updateProjectItem(liveModalProject.id, section.key, item.id, patch);
+                                        setEditingItem(null);
+                                      }}
+                                    >
+                                      Save
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                                  <div>
+                                    <div style={{ fontWeight: 700, color: '#0f294a' }}>
+                                      {item.caption || item.title}
+                                      {item.amountLakhs ? ` — ₹${item.amountLakhs} Lakhs` : ''}
+                                    </div>
+                                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                                      {item.gps || item.note || ''} {item.uploadedAt ? `• ${item.uploadedAt}` : ''}
+                                    </div>
+                                  </div>
+                                  <div style={{ display: 'flex', gap: '0.35rem', flexShrink: 0 }}>
+                                    <button
+                                      type="button"
+                                      className="btn btn-outline"
+                                      style={{ fontSize: '0.7rem', padding: '0.2rem 0.45rem' }}
+                                      onClick={() =>
+                                        setEditingItem({
+                                          listField: section.key,
+                                          id: item.id,
+                                          title: item.caption || item.title || '',
+                                          note: item.gps || item.note || '',
+                                        })
+                                      }
+                                    >
+                                      Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-outline"
+                                      style={{ fontSize: '0.7rem', padding: '0.2rem 0.45rem', color: '#dc2626', borderColor: '#fecaca' }}
+                                      onClick={() => syncService.deleteProjectItem(liveModalProject.id, section.key, item.id)}
+                                    >
+                                      Delete
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button type="button" className="btn btn-outline" onClick={() => setActionModal(null)}>
+                    Close
+                  </button>
+                </div>
+              </div>
+            ) : (
             <form onSubmit={handleSaveActionModal} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+              {actionModal.type === 'edit_project' && (
+                <>
+                  <div>
+                    <label className="form-label">Project / Work Title</label>
+                    <input
+                      type="text"
+                      required
+                      className="form-input"
+                      value={modalInput.title}
+                      onChange={(e) => setModalInput({ ...modalInput, title: e.target.value })}
+                    />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div>
+                      <label className="form-label">Contractor</label>
+                      <input
+                        type="text"
+                        required
+                        className="form-input"
+                        value={modalInput.contractor}
+                        onChange={(e) => setModalInput({ ...modalInput, contractor: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label">Sanction Order No.</label>
+                      <input
+                        type="text"
+                        required
+                        className="form-input"
+                        value={modalInput.sanctionOrder}
+                        onChange={(e) => setModalInput({ ...modalInput, sanctionOrder: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div>
+                      <label className="form-label">Budget (₹ Lakhs)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        className="form-input"
+                        value={modalInput.budgetLakhs}
+                        onChange={(e) => setModalInput({ ...modalInput, budgetLakhs: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label">Utilized (₹ Lakhs)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        className="form-input"
+                        value={modalInput.utilizedLakhs}
+                        onChange={(e) => setModalInput({ ...modalInput, utilizedLakhs: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div>
+                      <label className="form-label">Progress (%)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        className="form-input"
+                        value={modalInput.progress}
+                        onChange={(e) => setModalInput({ ...modalInput, progress: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label">Status</label>
+                      <select
+                        className="form-select"
+                        value={modalInput.status}
+                        onChange={(e) => setModalInput({ ...modalInput, status: e.target.value })}
+                      >
+                        <option value="In Progress">In Progress</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Delayed">Delayed</option>
+                      </select>
+                    </div>
+                  </div>
+                </>
+              )}
               {actionModal.type === 'progress' && (
                 <div>
                   <label className="form-label">Completion Percentage (%)</label>
@@ -926,23 +1415,39 @@ const AdminDashboard = () => {
                 </>
               )}
               {actionModal.type === 'certificate' && (
-                <div>
-                  <label className="form-label">Certificate Type</label>
-                  <select
-                    className="form-select"
-                    value={modalInput.certType}
-                    onChange={(e) => setModalInput({ ...modalInput, certType: e.target.value })}
-                  >
-                    <option value="Sanction Order">Sanction Order</option>
-                    <option value="Quality Inspection Certificate">Quality Inspection Certificate</option>
-                    <option value="Work Completion Certificate">Work Completion Certificate</option>
-                  </select>
-                </div>
+                <>
+                  <div>
+                    <label className="form-label">Document / Certificate Type</label>
+                    <select
+                      className="form-select"
+                      value={modalInput.certType}
+                      onChange={(e) => setModalInput({ ...modalInput, certType: e.target.value })}
+                    >
+                      <option value="Sanction Order">Sanction Order</option>
+                      <option value="Quality Inspection Certificate">Quality Inspection Certificate</option>
+                      <option value="Work Completion Certificate">Work Completion Certificate</option>
+                      <option value="Measurement Book (MB) Extract">Measurement Book (MB) Extract</option>
+                      <option value="Tender Award Document">Tender Award Document</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="form-label">Attach Document File (Optional PDF/Image)</label>
+                    <input
+                      type="file"
+                      accept=".pdf,image/*"
+                      className="form-input"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) setModalInput({ ...modalInput, docFileName: file.name });
+                      }}
+                    />
+                  </div>
+                </>
               )}
               {actionModal.type === 'photo' && (
                 <>
                   <div>
-                    <label className="form-label">Photo Caption</label>
+                    <label className="form-label">Photo / Evidence Caption</label>
                     <input
                       type="text"
                       required
@@ -950,6 +1455,18 @@ const AdminDashboard = () => {
                       placeholder="e.g., Road concreting completed at Ward 4"
                       value={modalInput.photoCaption}
                       onChange={(e) => setModalInput({ ...modalInput, photoCaption: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Select Photo File (Optional)</label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="form-input"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) setModalInput({ ...modalInput, photoUrl: URL.createObjectURL(file) });
+                      }}
                     />
                   </div>
                   <div>
@@ -981,6 +1498,7 @@ const AdminDashboard = () => {
                 </button>
               </div>
             </form>
+            )}
           </div>
         </div>
       )}
@@ -1001,7 +1519,7 @@ const AdminDashboard = () => {
         >
           <div className="card" style={{ maxWidth: '460px', width: '100%', padding: '1.5rem', backgroundColor: '#ffffff' }}>
             <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f294a', marginBottom: '0.75rem' }}>
-              Update Grievance: {selectedComplaint.trackingId}
+              Update Complaint: {selectedComplaint.trackingId}
             </h3>
             <form onSubmit={handleUpdateComplaintStatus} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
               <div>
@@ -1050,7 +1568,7 @@ const AdminDashboard = () => {
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary">
-                  Update Grievance
+                  Update Complaint
                 </button>
               </div>
             </form>

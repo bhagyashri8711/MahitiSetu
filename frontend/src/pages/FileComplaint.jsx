@@ -64,7 +64,7 @@ const FileComplaint = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!projectId) {
-      setErrorMsg('Please select the public project associated with this grievance.');
+      setErrorMsg('Please select the public project associated with this complaint.');
       return;
     }
     setErrorMsg('');
@@ -109,7 +109,7 @@ const FileComplaint = () => {
           <div style={{ backgroundColor: '#ecfdf5', color: '#10b981', width: '64px', height: '64px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
             <CheckCircle2 size={36} />
           </div>
-          <h2 style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--secondary)' }}>Grievance Filed Successfully!</h2>
+          <h2 style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--secondary)' }}>Complaint Filed Successfully!</h2>
           <p style={{ color: 'var(--text-muted)', margin: '0.75rem 0 1.5rem' }}>
             Your discrepancy report has been logged and assigned to the departmental inspection cell.
           </p>
@@ -128,7 +128,7 @@ const FileComplaint = () => {
 
           <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
             <Link to={`/track-complaint?id=${successData.trackingId}`} className="btn btn-primary">
-              Track Grievance Now
+              Track Complaint Now
             </Link>
             <Link to="/projects" className="btn btn-secondary">
               Return to Projects
@@ -318,7 +318,7 @@ const FileComplaint = () => {
         )}
 
         <button type="submit" disabled={loading} className="btn btn-primary" style={{ width: '100%', padding: '0.85rem', fontSize: '1rem', marginTop: '1rem' }}>
-          {loading ? 'Uploading Evidence & Submitting Grievance...' : 'Submit Grievance to Inspection Cell'}
+          {loading ? 'Uploading Evidence & Submitting Complaint...' : 'Submit Complaint to Inspection Cell'}
         </button>
       </form>
     </div>

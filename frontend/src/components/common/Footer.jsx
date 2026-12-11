@@ -11,7 +11,7 @@ const Footer = () => {
               <Shield size={24} color="#38bdf8" /> MahitiSetu Portal
             </div>
             <p style={{ fontSize: '0.875rem', lineHeight: 1.6, color: '#94a3b8' }}>
-              Empowering citizens with open data, public fund tracking, and confidential grievance redressal for transparent and accountable governance.
+              Empowering citizens with open data, public fund tracking, and confidential complaint redressal for transparent and accountable governance.
             </p>
           </div>
 
@@ -20,7 +20,7 @@ const Footer = () => {
             <ul style={{ listStyle: 'none', fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
               <li><a href="/projects" style={{ color: '#cbd5e1' }}>Public Projects Directory</a></li>
               <li><a href="/transparency" style={{ color: '#cbd5e1' }}>Department Budget & Outlay</a></li>
-              <li><a href="/file-complaint" style={{ color: '#cbd5e1' }}>File Grievance / Discrepancy</a></li>
+              <li><a href="/file-complaint" style={{ color: '#cbd5e1' }}>File Complaint / Discrepancy</a></li>
               <li><a href="/track-complaint" style={{ color: '#cbd5e1' }}>Public Complaint Tracking</a></li>
             </ul>
           </div>
@@ -43,7 +43,7 @@ const Footer = () => {
           <div>
             <h4 style={{ color: '#ffffff', fontSize: '0.95rem', fontWeight: 600, marginBottom: '1rem' }}>Citizen Helpline</h4>
             <p style={{ fontSize: '0.875rem', color: '#cbd5e1', marginBottom: '0.5rem' }}>
-              Toll-Free Grievance Desk: <strong>1800-11-2026</strong>
+              Toll-Free Complaint Desk: <strong>1800-11-2026</strong>
             </p>
             <p style={{ fontSize: '0.875rem', color: '#94a3b8' }}>
               Support Email: <strong>transparency@mahitsetu.gov.in</strong>

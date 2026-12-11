@@ -2,6 +2,7 @@ import { getProjectsForJurisdiction } from '../data/authorityHierarchy';
 
 const OVERRIDES_KEY = 'mahitsetu_project_overrides_v1';
 const CUSTOM_PROJECTS_KEY = 'mahitsetu_custom_projects_v1';
+const DELETED_PROJECTS_KEY = 'mahitsetu_deleted_projects_v1';
 const COMPLAINTS_KEY = 'mahitsetu_synced_complaints_v1';
 
 const emitSync = () => {
@@ -127,21 +128,75 @@ export const syncService = {
     return newProj;
   },
 
+  getDeletedProjectIds() {
+    try {
+      return JSON.parse(localStorage.getItem(DELETED_PROJECTS_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  },
+
+  deleteProject(projectId) {
+    const custom = this.getCustomProjects().filter((p) => p.id !== projectId);
+    localStorage.setItem(CUSTOM_PROJECTS_KEY, JSON.stringify(custom));
+
+    const deleted = this.getDeletedProjectIds();
+    if (!deleted.includes(projectId)) {
+      deleted.push(projectId);
+      localStorage.setItem(DELETED_PROJECTS_KEY, JSON.stringify(deleted));
+    }
+
+    const overrides = this.getOverrides();
+    if (overrides[projectId]) {
+      delete overrides[projectId];
+      localStorage.setItem(OVERRIDES_KEY, JSON.stringify(overrides));
+    }
+    emitSync();
+  },
+
+  updateProjectItem(projectId, listField, itemId, patch) {
+    const all = this.getOverrides();
+    const prev = all[projectId] || {};
+    const existing = prev[listField] || [];
+    const next = existing.map((item) =>
+      item.id === itemId ? { ...item, ...patch, updatedAt: new Date().toISOString() } : item
+    );
+    all[projectId] = { ...prev, [listField]: next, updatedAt: new Date().toISOString() };
+    localStorage.setItem(OVERRIDES_KEY, JSON.stringify(all));
+    emitSync();
+    return next;
+  },
+
+  deleteProjectItem(projectId, listField, itemId) {
+    const all = this.getOverrides();
+    const prev = all[projectId] || {};
+    const existing = prev[listField] || [];
+    const next = existing.filter((item) => item.id !== itemId);
+    all[projectId] = { ...prev, [listField]: next, updatedAt: new Date().toISOString() };
+    localStorage.setItem(OVERRIDES_KEY, JSON.stringify(all));
+    emitSync();
+    return next;
+  },
+
   getSyncedProjectsForJurisdiction({ departmentId, districtId, talukaId, gramPanchayatId }) {
+    const deletedIds = new Set(this.getDeletedProjectIds());
     const base = getProjectsForJurisdiction({ departmentId, districtId, talukaId, gramPanchayatId });
     const custom = this.getCustomProjects().filter((p) => {
       if (departmentId && p.department !== departmentId) return false;
-      if (districtId && p.districtId !== districtId) return false;
+      if (!districtId || districtId === 'ALL') return true;
+      if (p.districtId !== districtId) return false;
       if (gramPanchayatId) return p.gramPanchayatId === gramPanchayatId;
       if (talukaId) return p.talukaId === talukaId;
-      return p.level === 'district';
+      return true;
     });
 
     const overrides = this.getOverrides();
-    return [...custom, ...base].map((p) => {
-      const ov = overrides[p.id];
-      return ov ? { ...p, ...ov } : p;
-    });
+    return [...custom, ...base]
+      .filter((p) => !deletedIds.has(p.id))
+      .map((p) => {
+        const ov = overrides[p.id];
+        return ov ? { ...p, ...ov } : p;
+      });
   },
 
   getSyncedComplaints() {

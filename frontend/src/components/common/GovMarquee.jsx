@@ -36,7 +36,7 @@ const GovMarquee = () => {
             boxShadow: '0 1px 3px rgba(234, 88, 12, 0.3)',
           }}
         >
-          <Megaphone size={13} /> Circular
+          <Megaphone size={13} /> {t('circular')}
         </div>
 
         {/* Marquee Text */}

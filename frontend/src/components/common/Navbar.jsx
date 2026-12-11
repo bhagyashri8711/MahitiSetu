@@ -18,7 +18,7 @@ import GovMarquee from './GovMarquee';
 
 const Navbar = ({ onToggleSidebar, isSidebarOpen }) => {
   const { user, logout, isAuthenticated } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const navigate = useNavigate();
 
   const isCitizen = user?.role === 'citizen';
@@ -75,7 +75,7 @@ const Navbar = ({ onToggleSidebar, isSidebarOpen }) => {
               }}
             >
               {isSidebarOpen ? <X size={16} /> : <Menu size={16} />}
-              <span>ಮೆನು • Menu</span>
+              <span>{t('menu')}</span>
             </button>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.84rem' }}>
@@ -84,7 +84,9 @@ const Navbar = ({ onToggleSidebar, isSidebarOpen }) => {
               </span>
               <span style={{ color: '#64748b' }}>|</span>
               <span style={{ color: '#e2e8f0', fontWeight: 600 }}>
-                Government of Karnataka • Citizen Social Audit & Works Verification
+                {language === 'kn'
+                  ? 'ಕರ್ನಾಟಕ ಸರ್ಕಾರ • ನಾಗರಿಕ ಸಾಮಾಜಿಕ ಲೆಕ್ಕಪರಿಶೋಧನೆ ಮತ್ತು ಕಾಮಗಾರಿ ಪರಿಶೀಲನೆ'
+                  : 'Government of Karnataka • Citizen Social Audit & Works Verification'}
               </span>
             </div>
           </div>
@@ -107,7 +109,7 @@ const Navbar = ({ onToggleSidebar, isSidebarOpen }) => {
               }}
             >
               <PhoneCall size={12} color="#34d399" />
-              <span>Helpline: <strong style={{ color: '#ffffff' }}>1213</strong> (Toll-Free)</span>
+              <span>{t('helplineLabel')}: <strong style={{ color: '#ffffff' }}>1213</strong> ({t('tollFree')})</span>
             </div>
 
             {isAuthenticated ? (
@@ -126,7 +128,7 @@ const Navbar = ({ onToggleSidebar, isSidebarOpen }) => {
                   }}
                 >
                   {isCitizen ? <Vote size={13} color="#f59e0b" /> : <User size={13} color="#38bdf8" />}
-                  <span>{user.name?.split(' ')[0]}</span>
+                  <span>{user.name?.replace(/\s*\([^)]*\)/g, '').trim() || user.name || 'User'}</span>
                 </span>
 
                 <button
@@ -172,7 +174,7 @@ const Navbar = ({ onToggleSidebar, isSidebarOpen }) => {
                 }}
               >
                 <LogIn size={13} />
-                <span>Portal Login (Page 2) &rarr;</span>
+                <span>{t('portalLoginBtn')}</span>
               </Link>
             )}
           </div>

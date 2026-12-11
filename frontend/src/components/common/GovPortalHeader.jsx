@@ -131,10 +131,10 @@ const GovPortalHeader = () => {
             </div>
             <div>
               <div style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
-                Social Audit Helpline
+                {t('socialAuditHelpline')}
               </div>
               <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f294a' }}>
-                1213 <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 600 }}>(Toll-Free)</span>
+                1213 <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 600 }}>({t('tollFree')})</span>
               </div>
             </div>
           </div>

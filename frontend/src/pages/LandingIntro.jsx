@@ -18,7 +18,7 @@ import { useLanguage } from '../context/LanguageContext';
 
 const LandingIntro = () => {
   const { isAuthenticated, user } = useAuth();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
 
   return (
     <div style={{ backgroundColor: '#f8fafc', minHeight: '85vh' }}>
@@ -136,7 +136,7 @@ const LandingIntro = () => {
           </p>
 
           {/* =========================================================================
-              CALL TO ACTION: PROCEED TO PAGE 2 (LOGIN FOR VOTER & AUTHORITY)
+              CALL TO ACTION: PROCEED TO LOGIN (VOTER & AUTHORITY)
           ========================================================================== */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.85rem' }}>
             {isAuthenticated ? (
@@ -193,7 +193,7 @@ const LandingIntro = () => {
                   className="gov-proceed-btn"
                 >
                   <Lock size={20} />
-                  <span>ಪ್ರವೇಶಿಸಿ • Proceed to Portal Login • लॉगिन करें</span>
+                  <span>{language === 'kn' ? 'ಪ್ರವೇಶಿಸಿ • ಪೋರ್ಟಲ್ ಲಾಗಿನ್' : language === 'hi' ? 'पोर्टल लॉगिन करें' : 'Proceed to Portal Login'}</span>
                   <ArrowRight size={20} />
                 </Link>
 
@@ -260,14 +260,13 @@ const LandingIntro = () => {
             >
               <Coins size={24} />
             </div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f294a', marginBottom: '0.35rem' }}>
-              1. 100% Fund Tracking
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f294a', marginBottom: '0.55rem' }}>
+              {language === 'kn' ? '1. 100% ನಿಧಿ ಟ್ರ್ಯಾಕಿಂಗ್' : '1. 100% Fund Tracking'}
             </h3>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0284c7', marginBottom: '0.75rem' }}>
-              ಸಾರ್ವಜನಿಕ ನಿಧಿ ಪಾರದರ್ಶಕತೆ • सार्वजनिक कोष निगरानी
-            </div>
             <p style={{ fontSize: '0.88rem', color: '#64748b', lineHeight: 1.6 }}>
-              Inspect every rupee allocated in the state budget. Track sanctioned budget outlays, contractor disbursement orders, and remaining balances across departments in real-time.
+              {language === 'kn'
+                ? 'ರಾಜ್ಯ ಬಜೆಟ್‌ನಲ್ಲಿ ಹಂಚಿಕೆಯಾದ ಪ್ರತಿ ರೂಪಾಯಿಯನ್ನು ಪರಿಶೀಲಿಸಿ. ಮಂಜೂರಾದ ಅನುದಾನ, ಗುತ್ತಿಗೆದಾರರ ಬಿಡುಗಡೆ ಆದೇಶಗಳು ಮತ್ತು ಬಾಕಿ ಮೊತ್ತವನ್ನು ನೈಜ ಸಮಯದಲ್ಲಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ.'
+                : 'Inspect every rupee allocated in the state budget. Track sanctioned budget outlays, contractor disbursement orders, and remaining balances across departments in real-time.'}
             </p>
           </div>
 
@@ -296,14 +295,13 @@ const LandingIntro = () => {
             >
               <Camera size={24} />
             </div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f294a', marginBottom: '0.35rem' }}>
-              2. Geotagged Evidence
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f294a', marginBottom: '0.55rem' }}>
+              {language === 'kn' ? '2. ಜಿಯೋಟ್ಯಾಗ್ ಸಾಕ್ಷ್ಯಗಳು' : '2. Geotagged Evidence'}
             </h3>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#b45309', marginBottom: '0.75rem' }}>
-              ಜಿಯೋಟ್ಯಾಗ್ ಸಾಕ್ಷ್ಯಗಳು • जियोटैग्ड साक्ष्य
-            </div>
             <p style={{ fontSize: '0.88rem', color: '#64748b', lineHeight: 1.6 }}>
-              Physical ground inspection photos tagged with real DGPS coordinates and timestamps, accompanied by digitally signed laboratory quality test reports and Measurement Book (MB) records.
+              {language === 'kn'
+                ? 'DGPS ನಿರ್ದೇಶಾಂಕಗಳು ಮತ್ತು ಸಮಯದೊಂದಿಗೆ ಸ್ಥಳ ತಪಾಸಣೆ ಫೋಟೋಗಳು, ಪ್ರಯೋಗಾಲಯ ಗುಣಮಟ್ಟ ಪರೀಕ್ಷಾ ವರದಿಗಳು ಮತ್ತು ಮಾಪನ ಪುಸ್ತಕ (MB) ದಾಖಲೆಗಳು.'
+                : 'Physical ground inspection photos tagged with real DGPS coordinates and timestamps, accompanied by digitally signed laboratory quality test reports and Measurement Book (MB) records.'}
             </p>
           </div>
 
@@ -332,14 +330,13 @@ const LandingIntro = () => {
             >
               <Vote size={24} />
             </div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f294a', marginBottom: '0.35rem' }}>
-              3. Citizen Social Audit
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f294a', marginBottom: '0.55rem' }}>
+              {language === 'kn' ? '3. ನಾಗರಿಕ ಸಾಮಾಜಿಕ ಪರಿಶೋಧನೆ' : '3. Citizen Social Audit'}
             </h3>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#059669', marginBottom: '0.75rem' }}>
-              ಸಾಮಾಜಿಕ ಪರಿಶೋಧನೆ • नागरिक अंकेक्षण
-            </div>
             <p style={{ fontSize: '0.88rem', color: '#64748b', lineHeight: 1.6 }}>
-              Registered voting citizens authenticate using their Voter ID (EPIC) to view works in their resident taluk, record observations, and submit confidential discrepancy reports directly to state vigilance.
+              {language === 'kn'
+                ? 'ನೋಂದಾಯಿತ ಮತದಾರರು ತಮ್ಮ ವೋಟರ್ ಐಡಿ (EPIC) ಮೂಲಕ ಲಾಗಿನ್ ಆಗಿ ತಮ್ಮ ತಾಲೂಕಿನ ಕಾಮಗಾರಿಗಳನ್ನು ವೀಕ್ಷಿಸಬಹುದು ಮತ್ತು ದೂರುಗಳನ್ನು ಸಲ್ಲಿಸಬಹುದು.'
+                : 'Registered voting citizens authenticate using their Voter ID (EPIC) to view works in their resident taluk, record observations, and submit confidential discrepancy complaints directly to state vigilance.'}
             </p>
           </div>
         </div>
@@ -358,13 +355,15 @@ const LandingIntro = () => {
           }}
         >
           <div style={{ fontSize: '0.82rem', color: '#f59e0b', fontWeight: 800, textTransform: 'uppercase', marginBottom: '0.5rem' }}>
-            Next Page • ಮುಂದಿನ ಹಂತ • अगला चरण
+            {language === 'kn' ? 'ಮುಂದಿನ ಹಂತ' : 'Next Step'}
           </div>
           <h3 style={{ fontSize: '1.65rem', fontWeight: 900, marginBottom: '0.75rem' }}>
-            Access Citizen Audit &amp; Authority Portals
+            {language === 'kn' ? 'ನಾಗರಿಕ ಪರಿಶೋಧನೆ ಮತ್ತು ಅಧಿಕಾರಿ ಪೋರ್ಟಲ್ ಪ್ರವೇಶಿಸಿ' : 'Access Citizen Audit & Authority Portals'}
           </h3>
           <p style={{ color: '#94a3b8', fontSize: '0.92rem', maxWidth: '640px', margin: '0 auto 1.75rem', lineHeight: 1.5 }}>
-            To inspect geotagged photos, check taluk project funds, file social audit grievances, or review department approvals, please authenticate on the official login page.
+            {language === 'kn'
+              ? 'ಜಿಯೋಟ್ಯಾಗ್ ಫೋಟೋಗಳನ್ನು ವೀಕ್ಷಿಸಲು, ತಾಲೂಕು ಯೋಜನೆ ನಿಧಿಗಳನ್ನು ಪರಿಶೀಲಿಸಲು ಮತ್ತು ದೂರುಗಳನ್ನು ಸಲ್ಲಿಸಲು ಅಥವಾ ಪರಿಶೀಲಿಸಲು ದಯವಿಟ್ಟು ಲಾಗಿನ್ ಆಗಿ.'
+              : 'To inspect geotagged photos, check taluk project funds, file social audit complaints, or review department approvals, please authenticate on the official login page.'}
           </p>
 
           <Link
@@ -383,7 +382,7 @@ const LandingIntro = () => {
               boxShadow: '0 4px 14px rgba(245, 158, 11, 0.35)',
             }}
           >
-            <span>Proceed to Login (Page 2) &rarr;</span>
+            <span>{language === 'kn' ? 'ಲಾಗಿನ್ ಪುಟಕ್ಕೆ ಮುಂದುವರಿಯಿರಿ →' : 'Proceed to Login →'}</span>
           </Link>
         </div>
       </section>

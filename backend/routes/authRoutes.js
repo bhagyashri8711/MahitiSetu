@@ -13,15 +13,18 @@ router.post(
     body('name').notEmpty().withMessage('Full name is required'),
     body('email').isEmail().withMessage('Please provide a valid email'),
     body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters long'),
+    body('voterId')
+      .optional({ checkFalsy: true })
+      .matches(/^[A-Za-z]{3}[0-9]{7}$/)
+      .withMessage('Voter ID (EPIC No) must consist of 3 letters followed by 7 digits (e.g. KRN1982341)'),
   ]),
   registerUser
 );
 
-// Login route
+// Login route (supports Voter ID / EPIC, Email, or Official KGID)
 router.post(
   '/login',
   validate([
-    body('email').isEmail().withMessage('Please provide a valid email'),
     body('password').notEmpty().withMessage('Password is required'),
   ]),
   loginUser

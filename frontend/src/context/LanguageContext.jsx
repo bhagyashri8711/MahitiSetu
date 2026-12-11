@@ -36,11 +36,33 @@ const TRANSLATIONS = {
     navProjects: 'Public Works Registry',
     navDepartments: 'Departments',
     navAudits: 'Financial Audits',
-    navFileComplaint: 'File Grievance',
-    navTrackComplaint: 'Track Grievance',
+    navFileComplaint: 'File Complaint',
+    navTrackComplaint: 'Track Complaint',
+    navReceivedComplaints: 'Received Complaints',
     navOfficerConsole: 'Officer Console',
     navLogin: 'Official / Citizen Login',
     navLogout: 'Sign Out',
+
+    // Header & Sidebar Common
+    portalNavigation: 'Portal Navigation',
+    mainMenu: 'Main Menu',
+    menu: 'Menu',
+    govServices: 'Public Governance Services',
+    portalDescShort: 'Citizen Social Audit & Works Verification',
+    helplineLabel: 'Helpline',
+    socialAuditHelpline: 'Social Audit Helpline',
+    auditHelpline: 'Audit Helpline',
+    tollFree: 'Toll-Free',
+    circular: 'Circular',
+    sidebarFooterNotice: 'Karnataka Public Fund Social Audit Portal • RTI Section 4 Aligned',
+    votingCitizen: 'Voting Citizen',
+    authorizedOfficer: 'Authorized Officer',
+    myDashboard: 'My Dashboard',
+    voterBadge: 'VOTER',
+    officialBadge: 'OFFICIAL',
+    myCitizenAudit: 'My Citizen Audit',
+    officerDashboard: 'Officer Dashboard',
+    portalLoginBtn: 'Portal Login →',
 
     // Voting Citizen Dashboard
     voterDashboardTitle: 'Karnataka Voting Citizen Social Audit Portal',
@@ -131,9 +153,31 @@ const TRANSLATIONS = {
     navAudits: 'ಹಣಕಾಸು ಪರಿಶೋಧನೆ',
     navFileComplaint: 'ದೂರು ಸಲ್ಲಿಸಿ',
     navTrackComplaint: 'ದೂರು ಸ್ಥಿತಿ ಪರಿಶೀಲನೆ',
+    navReceivedComplaints: 'ಸ್ವೀಕರಿಸಿದ ದೂರುಗಳು',
     navOfficerConsole: 'ಅಧಿಕಾರಿ ಕನ್ಸೋಲ್',
     navLogin: 'ಅಧಿಕಾರಿ / ನಾಗರಿಕ ಲಾಗಿನ್',
     navLogout: 'ನಿರ್ಗಮಿಸಿ',
+
+    // Header & Sidebar Common
+    portalNavigation: 'ಪೋರ್ಟಲ್ ನ್ಯಾವಿಗೇಷನ್',
+    mainMenu: 'ಇಲಾಖಾ ಮೆನು',
+    menu: 'ಮೆನು',
+    govServices: 'ಸಾರ್ವಜನಿಕ ಆಡಳಿತ ಸೇವೆಗಳು',
+    portalDescShort: 'ನಾಗರಿಕ ಸಾಮಾಜಿಕ ಲೆಕ್ಕಪರಿಶೋಧನೆ ಮತ್ತು ಕಾಮಗಾರಿಗಳ ಪರಿಶೀಲನೆ',
+    helplineLabel: 'ಸಹಾಯವಾಣಿ',
+    socialAuditHelpline: 'ಸಾಮಾಜಿಕ ಲೆಕ್ಕಪರಿಶೋಧನಾ ಸಹಾಯವಾಣಿ',
+    auditHelpline: 'ಲೆಕ್ಕಪರಿಶೋಧನೆ ಸಹಾಯವಾಣಿ',
+    tollFree: 'ಉಚಿತ ಕರೆ',
+    circular: 'ಸುತ್ತೋಲೆ',
+    sidebarFooterNotice: 'ಕರ್ನಾಟಕ ಸಾರ್ವಜನಿಕ ನಿಧಿ ಸಾಮಾಜಿಕ ಲೆಕ್ಕಪರಿಶೋಧನಾ ಪೋರ್ಟಲ್ • RTI ವಿಭಾಗ 4 ಅನುಸಾರ',
+    votingCitizen: 'ಮತದಾರ ನಾಗರಿಕ',
+    authorizedOfficer: 'ಅಧಿಕೃತ ಅಧಿಕಾರಿ',
+    myDashboard: 'ನನ್ನ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+    voterBadge: 'ಮತದಾರ',
+    officialBadge: 'ಅಧಿಕಾರಿ',
+    myCitizenAudit: 'ನನ್ನ ಮತದಾರ ಪರಿಶೋಧನೆ',
+    officerDashboard: 'ಅಧಿಕಾರಿ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+    portalLoginBtn: 'ಪೋರ್ಟಲ್ ಲಾಗಿನ್ →',
 
     // Voting Citizen Dashboard
     voterDashboardTitle: 'ಕರ್ನಾಟಕ ಮತದಾರ ನಾಗರಿಕ ಸಾಮಾಜಿಕ ಲೆಕ್ಕಪರಿಶೋಧನಾ ಪೋರ್ಟಲ್',
@@ -385,7 +429,7 @@ const TRANSLATIONS = {
 
 export const LanguageProvider = ({ children }) => {
   const [language, setLanguage] = useState(() => {
-    return localStorage.getItem('mahitsetu_language') || 'kn'; // Default to Kannada / English
+    return localStorage.getItem('mahitsetu_language') || 'en';
   });
   const [fontSizeOffset, setFontSizeOffset] = useState(0); // -2, 0, +2
   const [highContrast, setHighContrast] = useState(false);

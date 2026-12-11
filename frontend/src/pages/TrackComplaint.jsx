@@ -28,14 +28,14 @@ const TrackComplaint = () => {
       } else {
         const found = dummyComplaints.find((c) => c.trackingId.toUpperCase() === cleanId);
         if (found) setComplaint(found);
-        else setErrorMsg(`No grievance record found with tracking ID: ${cleanId}.`);
+        else setErrorMsg(`No complaint record found with tracking ID: ${cleanId}.`);
       }
     } catch (err) {
       const found = dummyComplaints.find((c) => c.trackingId.toUpperCase() === cleanId);
       if (found) {
         setComplaint(found);
       } else {
-        setErrorMsg(err.response?.data?.message || `No grievance record found with tracking ID: ${cleanId}.`);
+        setErrorMsg(err.response?.data?.message || `No complaint record found with tracking ID: ${cleanId}.`);
         setComplaint(null);
       }
     } finally {
@@ -71,7 +71,7 @@ const TrackComplaint = () => {
     <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem', maxWidth: '840px' }}>
       <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
         <h1 style={{ fontSize: '2.25rem', fontWeight: 800, color: 'var(--secondary)' }}>
-          Track Citizen Grievance & Discrepancy Status
+          Track Citizen Complaint & Discrepancy Status
         </h1>
         <p style={{ color: 'var(--text-muted)', maxWidth: '620px', margin: '0.5rem auto 0' }}>
           Enter your unique Tracking ID to monitor the departmental investigation, field audit, and resolution progress in real time.
@@ -119,7 +119,7 @@ const TrackComplaint = () => {
         </div>
       </div>
 
-      {loading && <div style={{ textAlign: 'center', padding: '3rem 0', color: 'var(--text-muted)' }}>Searching government grievance registry...</div>}
+      {loading && <div style={{ textAlign: 'center', padding: '3rem 0', color: 'var(--text-muted)' }}>Searching government complaint registry...</div>}
 
       {errorMsg && (
         <div className="card" style={{ textAlign: 'center', padding: '2rem', borderLeft: '4px solid #ef4444' }}>
@@ -135,7 +135,7 @@ const TrackComplaint = () => {
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem', marginBottom: '1rem' }}>
               <div>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>GRIEVANCE TRACKING ID</span>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>COMPLAINT TRACKING ID</span>
                 <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--primary)' }}>{complaint.trackingId}</div>
                 <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                   Submitted on: {new Date(complaint.createdAt).toLocaleDateString()}

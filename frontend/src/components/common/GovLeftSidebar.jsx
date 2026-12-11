@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Home,
@@ -8,76 +8,83 @@ import {
   BarChart3,
   AlertCircle,
   FileText,
-  LogIn,
   LogOut,
   User,
   PhoneCall,
-  ShieldCheck,
-  ChevronRight,
-  Menu,
   X,
-  ExternalLink,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 
 const GovLeftSidebar = ({ isOpen, onClose }) => {
   const { user, logout, isAuthenticated } = useAuth();
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const location = useLocation();
 
   const isCitizen = user?.role === 'citizen';
   const isOfficer = ['official', 'admin', 'auditor'].includes(user?.role);
 
-  const isActive = (path) => location.pathname === path;
+  const isActive = (path) => {
+    const [base, query] = path.split('?');
+    if (query) {
+      return location.pathname === base && location.search.includes(query);
+    }
+    return location.pathname === base && !location.search;
+  };
 
   const navItems = [
     {
       to: isCitizen ? '/citizen-dashboard' : '/admin',
-      label: isCitizen ? 'My Citizen Audit' : 'Officer Dashboard',
-      labelKn: isCitizen ? 'ನನ್ನ ಮತದಾರ ಪರಿಶೋಧನೆ' : 'ಅಧಿಕಾರಿ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+      label: isCitizen ? t('myCitizenAudit') : t('officerDashboard'),
       icon: isCitizen ? Vote : Building2,
       highlight: true,
-      badge: isCitizen ? 'VOTER' : 'OFFICIAL',
+      badge: isCitizen ? t('voterBadge') : t('officialBadge'),
     },
     {
       to: '/home',
       label: t('navHome'),
-      labelKn: 'ಮುಖಪುಟ ಪೋರ್ಟಲ್',
       icon: Home,
     },
     {
       to: '/projects',
       label: t('navProjects'),
-      labelKn: 'ಸಾರ್ವಜನಿಕ ಕಾಮಗಾರಿಗಳು',
       icon: Search,
     },
     {
       to: '/departments',
       label: t('navDepartments'),
-      labelKn: 'ಇಲಾಖೆಗಳು',
       icon: Building2,
     },
     {
       to: '/transparency',
       label: t('navAudits'),
-      labelKn: 'ಹಣಕಾಸು ಪರಿಶೋಧನೆ',
       icon: BarChart3,
     },
-    {
-      to: '/file-complaint',
-      label: t('navFileComplaint'),
-      labelKn: 'ದೂರು ಸಲ್ಲಿಸಿ',
-      icon: AlertCircle,
-      alertColor: '#ef4444',
-    },
+    ...(isOfficer
+      ? [
+          {
+            to: '/admin?tab=complaints',
+            label: t('navReceivedComplaints'),
+            icon: AlertCircle,
+            alertColor: '#f59e0b',
+          },
+        ]
+      : [
+          {
+            to: '/file-complaint',
+            label: t('navFileComplaint'),
+            icon: AlertCircle,
+            alertColor: '#ef4444',
+          },
+        ]),
     {
       to: '/track-complaint',
       label: t('navTrackComplaint'),
-      labelKn: 'ದೂರು ಪರಿಶೀಲನೆ',
       icon: FileText,
     },
   ];
+
+  const cleanUserName = user?.name?.replace(/\s*\([^)]*\)/g, '').trim() || user?.name || 'User';
 
   return (
     <aside
@@ -97,7 +104,7 @@ const GovLeftSidebar = ({ isOpen, onClose }) => {
       }}
     >
       <div>
-        {/* Sidebar Header Title (Scholarship Portal Style) */}
+        {/* Sidebar Header Title */}
         <div
           style={{
             backgroundColor: '#0a1d35',
@@ -110,10 +117,10 @@ const GovLeftSidebar = ({ isOpen, onClose }) => {
         >
           <div>
             <div style={{ fontSize: '0.7rem', color: '#f59e0b', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Portal Navigation
+              {t('portalNavigation')}
             </div>
             <div style={{ fontSize: '0.96rem', fontWeight: 900, color: '#ffffff' }}>
-              ಇಲಾಖಾ ಮೆನು • Main Menu
+              {t('mainMenu')}
             </div>
           </div>
           {onClose && (
@@ -138,7 +145,7 @@ const GovLeftSidebar = ({ isOpen, onClose }) => {
         {/* Navigation Menu List */}
         <nav style={{ padding: '0.75rem 0.65rem' }}>
           <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase', padding: '0.35rem 0.65rem 0.5rem', letterSpacing: '0.05em' }}>
-            Public Governance Services
+            {t('govServices')}
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
@@ -173,7 +180,7 @@ const GovLeftSidebar = ({ isOpen, onClose }) => {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                     <IconComp size={17} color={item.alertColor || (item.highlight && !active ? '#0f172a' : active ? '#ffffff' : '#38bdf8')} />
-                    <span>{language === 'kn' ? item.labelKn : item.label}</span>
+                    <span>{item.label}</span>
                   </div>
                   {item.badge && !active && (
                     <span
@@ -218,16 +225,17 @@ const GovLeftSidebar = ({ isOpen, onClose }) => {
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontWeight: 800,
+                    flexShrink: 0,
                   }}
                 >
                   {isCitizen ? <Vote size={17} /> : <User size={17} />}
                 </div>
                 <div style={{ overflow: 'hidden' }}>
                   <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#ffffff', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
-                    {user.name?.split(' ')[0] || 'User'}
+                    {cleanUserName}
                   </div>
                   <div style={{ fontSize: '0.7rem', color: isCitizen ? '#f59e0b' : '#38bdf8', fontWeight: 700 }}>
-                    {isCitizen ? 'Voting Citizen' : 'Authorized Officer'}
+                    {isCitizen ? t('votingCitizen') : t('authorizedOfficer')}
                   </div>
                 </div>
               </div>
@@ -247,7 +255,7 @@ const GovLeftSidebar = ({ isOpen, onClose }) => {
                     textDecoration: 'none',
                   }}
                 >
-                  My Dashboard
+                  {t('myDashboard')}
                 </Link>
                 <button
                   type="button"
@@ -255,7 +263,7 @@ const GovLeftSidebar = ({ isOpen, onClose }) => {
                     logout();
                     if (onClose) onClose();
                   }}
-                  title="Sign Out"
+                  title={t('navLogout')}
                   style={{
                     backgroundColor: 'rgba(239, 68, 68, 0.25)',
                     color: '#fca5a5',
@@ -298,16 +306,16 @@ const GovLeftSidebar = ({ isOpen, onClose }) => {
           </div>
           <div>
             <div style={{ fontSize: '0.66rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>
-              Audit Helpline
+              {t('auditHelpline')}
             </div>
             <div style={{ fontSize: '0.95rem', fontWeight: 900, color: '#38bdf8' }}>
-              1213 <span style={{ fontSize: '0.68rem', color: '#34d399' }}>(Toll-Free)</span>
+              1213 <span style={{ fontSize: '0.68rem', color: '#34d399' }}>({t('tollFree')})</span>
             </div>
           </div>
         </div>
 
         <div style={{ fontSize: '0.7rem', color: '#94a3b8', lineHeight: 1.4 }}>
-          Karnataka Public Fund Social Audit Portal • RTI Section 4 Aligned
+          {t('sidebarFooterNotice')}
         </div>
       </div>
     </aside>

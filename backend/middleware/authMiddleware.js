@@ -83,4 +83,35 @@ const authorize = (...roles) => {
   };
 };
 
-module.exports = { protect, authorize };
+// Optional auth: attaches req.user if a Bearer token is present, otherwise continues
+const optionalProtect = async (req, res, next) => {
+  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+    try {
+      const token = req.headers.authorization.split(' ')[1];
+      const decoded = jwt.verify(
+        token,
+        process.env.JWT_SECRET || 'mahitsetu_super_secret_jwt_key_2026_dev_env'
+      );
+      if (mongoose.connection.readyState === 1) {
+        req.user = await User.findById(decoded.id).select('-password').catch(() => null);
+      }
+      if (!req.user) {
+        const memUser = inMemoryUsers?.find((u) => u._id === decoded.id || u._id === decoded.id?.toString());
+        req.user = memUser
+          ? {
+              _id: memUser._id,
+              name: memUser.name,
+              email: memUser.email,
+              role: memUser.role,
+              department: memUser.department,
+            }
+          : { _id: decoded.id, role: decoded.role || 'citizen' };
+      }
+    } catch {
+      req.user = null;
+    }
+  }
+  next();
+};
+
+module.exports = { protect, authorize, optionalProtect };

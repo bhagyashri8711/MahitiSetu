@@ -179,7 +179,7 @@ const GovUtilityHeader = () => {
               }}
             >
               <Contrast size={13} />
-              <span>{highContrast ? 'Normal' : 'Contrast'}</span>
+              <span>{highContrast ? t('normalContrast') : t('highContrast')}</span>
             </button>
 
             {/* Primary Language Dropdown (English, Kannada, Hindi, Marathi) */}

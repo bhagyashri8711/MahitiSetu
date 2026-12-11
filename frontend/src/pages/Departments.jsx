@@ -147,7 +147,7 @@ const Departments = () => {
           Government Line Departments Directory
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '1rem', maxWidth: '780px', marginTop: '0.5rem' }}>
-          Classify and inspect public expenditure budgets, active development works, grievance redressal rates, and divisional nodal officers by department.
+          Classify and inspect public expenditure budgets, active development works, complaint redressal rates, and divisional nodal officers by department.
         </p>
       </div>
 
@@ -385,7 +385,7 @@ const Departments = () => {
                     </div>
 
                     <div style={{ background: '#ffffff', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '0.65rem 0.75rem' }}>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>GRIEVANCE ACTION</div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>COMPLAINT ACTION</div>
                       <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#10b981' }}>
                         {dept.resolvedComplaintsCount || 40}+ Resolved
                       </div>

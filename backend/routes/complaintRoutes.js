@@ -6,7 +6,7 @@ const {
   getComplaints,
   updateComplaintStatus,
 } = require('../controllers/complaintController');
-const { protect, authorize } = require('../middleware/authMiddleware');
+const { protect, authorize, optionalProtect } = require('../middleware/authMiddleware');
 const { uploadEvidence } = require('../middleware/uploadMiddleware');
 const { validate } = require('../middleware/validateMiddleware');
 
@@ -15,9 +15,10 @@ const router = express.Router();
 // Public: Track complaint by unique tracking ID
 router.get('/track/:trackingId', trackComplaint);
 
-// Public / Citizen: File a complaint with photo / document evidence upload to Cloudinary
+// Public / Citizen: File a complaint with photo / document evidence upload (Officials/Admins restricted)
 router.post(
   '/',
+  optionalProtect,
   uploadEvidence.array('evidence', 5),
   validate([
     body('projectId').notEmpty().withMessage('Associated project ID is required'),
@@ -28,7 +29,7 @@ router.post(
   fileComplaint
 );
 
-// Protected: View list of grievances (Officers and Admins)
+// Protected: View list of complaints (Officers and Admins)
 router.get('/', protect, authorize('official', 'admin', 'auditor'), getComplaints);
 
 // Protected: Update complaint status, assign inspection officer, resolve complaint

@@ -50,7 +50,7 @@ const TransparencyDashboard = () => {
           Public Fund Allocation & Financial Audit Dashboard
         </h1>
         <p style={{ color: 'var(--text-muted)' }}>
-          Real-time financial audits, budget utilization metrics, and administrative grievance accountability across state departments.
+          Real-time financial audits, budget utilization metrics, and administrative complaint accountability across state departments.
         </p>
       </div>
 
@@ -79,7 +79,7 @@ const TransparencyDashboard = () => {
         />
         <StatCard
           icon={CheckCircle}
-          label="Grievance Resolution"
+          label="Complaint Resolution"
           value={complaints.resolutionRate}
           subtext={`${complaints.resolved} of ${complaints.total} resolved`}
           color="#8b5cf6"
@@ -127,7 +127,7 @@ const TransparencyDashboard = () => {
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', fontSize: '0.9rem' }}>
             <div style={{ padding: '0.85rem', backgroundColor: '#f8fafc', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>TOTAL GRIEVANCES FILED</div>
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>TOTAL COMPLAINTS FILED</div>
               <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--secondary)' }}>{complaints.total} Reports</div>
             </div>
 

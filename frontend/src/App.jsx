@@ -37,6 +37,9 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
+    if (['official', 'admin', 'auditor'].includes(user.role)) {
+      return <Navigate to="/admin?tab=complaints" replace />;
+    }
     return <Navigate to="/" replace />;
   }
 
@@ -147,7 +150,7 @@ function AppContent() {
             <Route
               path="/file-complaint"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['citizen']}>
                   <FileComplaint />
                 </ProtectedRoute>
               }

@@ -22,30 +22,48 @@ export const AUTHORITY_DEPARTMENTS = [
   },
   {
     id: 'HEALTH',
-    name: 'Health & Family Welfare',
+    name: 'Healthcare & Medical Services',
     shortName: 'Health',
     code: 'DEPT-HLTH-03',
-    description: 'District hospitals, taluk medical centers, PHCs, and diagnostic infrastructure.',
+    description: 'District hospitals, taluk medical centers, trauma wards, and diagnostic infrastructure.',
     accent: '#dc2626',
     bg: '#fee2e2',
+  },
+  {
+    id: 'FAMILY_WELFARE',
+    name: 'Family Welfare & Child Nutrition',
+    shortName: 'Family Welfare',
+    code: 'DEPT-FW-04',
+    description: 'Maternal health networks, Primary Health Centres (PHCs), Anganwadi & nutrition blocks.',
+    accent: '#be185d',
+    bg: '#fce7f3',
   },
   {
     id: 'EDUCATION',
     name: 'School Education & Literacy',
     shortName: 'Education',
-    code: 'DEPT-EDU-04',
-    description: 'Government schools, smart classrooms, labs, and Anganwadi/mid-day meal infra.',
+    code: 'DEPT-EDU-05',
+    description: 'Government schools, smart classrooms, STEM labs, libraries, and hostel infrastructure.',
     accent: '#7c3aed',
     bg: '#ede9fe',
   },
   {
     id: 'WATER',
-    name: 'Water Supply & Sanitation',
-    shortName: 'Water Supply',
-    code: 'DEPT-WSS-05',
-    description: 'Jal Jeevan Mission pipelines, overhead tanks, borewells, and sewage treatment.',
+    name: 'Water Resources & Irrigation (WRD)',
+    shortName: 'Water Resources',
+    code: 'DEPT-WRD-06',
+    description: 'Canal lining, lift irrigation pipelines, Jal Jeevan Mission tanks, and check dams.',
     accent: '#0891b2',
     bg: '#cffafe',
+  },
+  {
+    id: 'AGRICULTURE',
+    name: 'Agriculture & Farmers Welfare',
+    shortName: 'Agriculture',
+    code: 'DEPT-AGRI-07',
+    description: 'Raitha Samparka Kendras, cold storage godowns, soil labs, drip irrigation, and mandis.',
+    accent: '#ca8a04',
+    bg: '#fef9c3',
   },
 ];
 
@@ -112,9 +130,14 @@ const DEPT_PROJECT_TEMPLATES = {
     gp: (gpName) => `${gpName.replace(' Gram Panchayat', '')} Internal Cross-Roads & Solar Streetlights`,
   },
   HEALTH: {
-    district: (dName) => `${dName} District Super-Specialty Trauma & Maternal Care Block`,
+    district: (dName) => `${dName} District Super-Specialty Trauma & Medical Care Block`,
     taluka: (tName) => `${tName} Taluk General Hospital Diagnostic & OPD Wing`,
-    gp: (gpName) => `${gpName.replace(' Gram Panchayat', '')} Primary Health Sub-Center Upgrade`,
+    gp: (gpName) => `${gpName.replace(' Gram Panchayat', '')} Medical Sub-Center Upgrade`,
+  },
+  FAMILY_WELFARE: {
+    district: (dName) => `${dName} District Maternal & Neonatal ICU Complex`,
+    taluka: (tName) => `${tName} Taluk PHC Maternal Ward & Immunization Hub`,
+    gp: (gpName) => `${gpName.replace(' Gram Panchayat', '')} Anganwadi & Nutrition Center`,
   },
   EDUCATION: {
     district: (dName) => `${dName} District Model Govt PU College & STEM Hub`,
@@ -126,15 +149,113 @@ const DEPT_PROJECT_TEMPLATES = {
     taluka: (tName) => `${tName} Taluk Jal Jeevan Mission Trunk Pipeline`,
     gp: (gpName) => `${gpName.replace(' Gram Panchayat', '')} Overhead Water Tank (50,000L) & Tap Connections`,
   },
+  AGRICULTURE: {
+    district: (dName) => `${dName} District Agro-Processing Hub, Soil Testing Lab & Cold Storage`,
+    taluka: (tName) => `${tName} Taluk Raitha Samparka Kendra & Seed Warehouse`,
+    gp: (gpName) => `${gpName.replace(' Gram Panchayat', '')} Farm Pond, Watershed Bund & Micro-Irrigation Unit`,
+  },
 };
 
+export function resolveUserDepartmentId(user) {
+  if (!user) return '';
+  if (user.departmentId && AUTHORITY_DEPARTMENTS.some((d) => d.id === user.departmentId)) {
+    return user.departmentId;
+  }
+
+  const rawId = typeof user.department === 'string' ? user.department : user.department?._id || '';
+  const idMap = {
+    '6650a12b3c4d5e6f7a8b9c01': 'PWD',
+    '6650a12b3c4d5e6f7a8b9c02': 'HEALTH',
+    '6650a12b3c4d5e6f7a8b9c03': 'FAMILY_WELFARE',
+    '6650a12b3c4d5e6f7a8b9c04': 'EDUCATION',
+    '6650a12b3c4d5e6f7a8b9c05': 'WATER',
+    '6650a12b3c4d5e6f7a8b9c06': 'RDPR',
+    '6650a12b3c4d5e6f7a8b9c07': 'AGRICULTURE',
+  };
+  if (rawId && idMap[rawId]) return idMap[rawId];
+
+  const text = [
+    user.department?.code,
+    user.department?.name,
+    typeof user.department === 'string' ? user.department : '',
+    user.designation,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toUpperCase();
+
+  if (text.includes('PWD') || text.includes('PUBLIC WORKS') || text.includes('HIGHWAY')) return 'PWD';
+  if (text.includes('RDPR') || text.includes('RURAL') || text.includes('PANCHAYAT')) return 'RDPR';
+  if (text.includes('KA-FW') || text.includes('FAMILY WELFARE')) return 'FAMILY_WELFARE';
+  if (text.includes('HLTH') || text.includes('HEALTH') || text.includes('MEDICAL')) return 'HEALTH';
+  if (text.includes('EDU') || text.includes('SCHOOL') || text.includes('LITERACY')) return 'EDUCATION';
+  if (text.includes('WRD') || text.includes('WSS') || text.includes('WATER') || text.includes('IRRIGATION')) return 'WATER';
+  if (text.includes('AGRI') || text.includes('AGRICULTURE') || text.includes('FARMER')) return 'AGRICULTURE';
+  return '';
+}
+
 export function getProjectsForJurisdiction({ departmentId, districtId, talukaId, gramPanchayatId }) {
+  if (!departmentId) return [];
+  const tpl = DEPT_PROJECT_TEMPLATES[departmentId] || DEPT_PROJECT_TEMPLATES.PWD;
+
+  // Statewide view across all 31 districts for the selected department
+  if (!districtId || districtId === 'ALL') {
+    const allDistrictWorks = [];
+    JURISDICTION_HIERARCHY.forEach((d, idx) => {
+      const codePrefix = d.id.slice(0, 3).toUpperCase();
+      allDistrictWorks.push(
+        {
+          id: `PRJ-${codePrefix}-${departmentId}-01`,
+          title: tpl.district(d.name),
+          department: departmentId,
+          districtId: d.id,
+          districtName: d.name,
+          level: 'district',
+          scale: 'Major Infrastructure',
+          budgetLakhs: 4800 + (idx % 6) * 650,
+          utilizedLakhs: 3100 + (idx % 5) * 480,
+          contractor: 'Karnataka State Infra Consortium',
+          status: idx % 5 === 4 ? 'Completed' : 'In Progress',
+          progress: idx % 5 === 4 ? 100 : 62 + (idx % 5) * 7,
+          sanctionOrder: `GO/${departmentId}/${codePrefix}/2026-${101 + idx}`,
+          lastInspection: '2026-12-02',
+          grievancesCount: idx % 3,
+          discrepancyFlag: false,
+          auditNotes: 'Quarterly quality core-cut & structural audit passed.',
+        },
+        {
+          id: `PRJ-${codePrefix}-${departmentId}-02`,
+          title: tpl.taluka(d.taluks?.[0]?.name || d.name),
+          department: departmentId,
+          districtId: d.id,
+          districtName: d.name,
+          talukaId: d.taluks?.[0]?.id,
+          level: 'taluka',
+          scale: 'Regional Development Work',
+          budgetLakhs: 950 + (idx % 4) * 220,
+          utilizedLakhs: 640 + (idx % 4) * 140,
+          contractor: `${d.name} Divisional Works Ltd.`,
+          status: idx % 4 === 1 ? 'Delayed' : 'In Progress',
+          progress: 55 + (idx % 4) * 9,
+          sanctionOrder: `GO/${departmentId}/${codePrefix}/2025-${204 + idx}`,
+          lastInspection: '2026-11-24',
+          grievancesCount: idx % 4 === 1 ? 2 : 1,
+          discrepancyFlag: idx % 4 === 1,
+          auditNotes:
+            idx % 4 === 1
+              ? '3rd RA Bill flagged for material quantity verification.'
+              : 'Field verification and material bills up to date.',
+        }
+      );
+    });
+    return allDistrictWorks;
+  }
+
   const district = JURISDICTION_HIERARCHY.find((d) => d.id === districtId);
-  if (!district || !departmentId) return [];
+  if (!district) return [];
 
   const taluk = district.taluks.find((t) => t.id === talukaId);
   const gp = taluk?.gramPanchayats.find((g) => g.id === gramPanchayatId);
-  const tpl = DEPT_PROJECT_TEMPLATES[departmentId] || DEPT_PROJECT_TEMPLATES.PWD;
   const codePrefix = district.id.slice(0, 3).toUpperCase();
 
   if (gp) {
@@ -144,6 +265,7 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
         title: tpl.gp(gp.name),
         department: departmentId,
         districtId,
+        districtName: district.name,
         talukaId,
         gramPanchayatId,
         level: 'gram_panchayat',
@@ -164,6 +286,7 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
         title: `${gp.name.replace(' Gram Panchayat', '')} Community Hall & Drainage Repair`,
         department: departmentId,
         districtId,
+        districtName: district.name,
         talukaId,
         gramPanchayatId,
         level: 'gram_panchayat',
@@ -189,6 +312,7 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
         title: tpl.taluka(taluk.name),
         department: departmentId,
         districtId,
+        districtName: district.name,
         talukaId,
         level: 'taluka',
         scale: 'Local / Micro Work',
@@ -213,6 +337,7 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
       title: tpl.district(district.name),
       department: departmentId,
       districtId,
+      districtName: district.name,
       level: 'district',
       scale: 'Major Infrastructure',
       budgetLakhs: 8600,
@@ -228,9 +353,10 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
     },
     {
       id: `PRJ-${codePrefix}-DIST-02`,
-      title: `${district.name} Major Bridge & Arterial Highway Upgrade`,
+      title: `${district.name} Regional Works & Arterial Infrastructure Upgrade`,
       department: departmentId,
       districtId,
+      districtName: district.name,
       level: 'district',
       scale: 'Major Infrastructure',
       budgetLakhs: 5400,

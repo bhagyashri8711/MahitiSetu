@@ -17,6 +17,14 @@ const generateTrackingId = () => {
 // @access  Public / Citizen
 const fileComplaint = async (req, res, next) => {
   try {
+    if (req.user && ['official', 'admin', 'auditor'].includes(req.user.role)) {
+      return sendResponse(
+        res,
+        403,
+        'Officials and administrators cannot file citizen complaints. Use the Officer Dashboard to receive and resolve complaints.'
+      );
+    }
+
     const {
       projectId,
       departmentId,
@@ -208,6 +216,12 @@ const getComplaints = async (req, res, next) => {
     // Fallback to demo complaints if DB is empty or disconnected
     if (complaints.length === 0) {
       let filtered = [...dummyComplaints];
+      if (req.user && req.user.role === 'official' && req.user.department) {
+        const userDeptId = String(req.user.department._id || req.user.department);
+        filtered = filtered.filter((c) => String(c.department?._id || c.department) === userDeptId);
+      } else if (department) {
+        filtered = filtered.filter((c) => String(c.department?._id || c.department) === String(department));
+      }
       if (status) filtered = filtered.filter((c) => c.status === status);
       if (category) filtered = filtered.filter((c) => c.category === category);
       if (state && state !== 'All') filtered = filtered.filter((c) => c.locationGeo?.state?.toLowerCase() === state.toLowerCase());

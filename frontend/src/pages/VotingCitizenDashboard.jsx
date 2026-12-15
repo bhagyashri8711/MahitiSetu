@@ -21,6 +21,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { AUTHORITY_DEPARTMENTS, JURISDICTION_HIERARCHY } from '../data/authorityHierarchy';
 import { syncService } from '../services/syncService';
+import GovDocPreviewModal from '../components/common/GovDocPreviewModal';
 
 const ISSUE_TYPES = [
   { id: 'money', label: 'Bill Mismatch / Fund Fraud', icon: ShieldAlert, color: '#7c3aed', bg: '#ede9fe' },
@@ -43,6 +44,7 @@ const VotingCitizenDashboard = () => {
   const [reportStep, setReportStep] = useState(1);
   const [reportData, setReportData] = useState({ issueType: '', photoName: '', note: '' });
   const [reportSuccess, setReportSuccess] = useState(null);
+  const [previewDoc, setPreviewDoc] = useState(null);
 
   useEffect(() => {
     const onSync = () => setSyncTick((t) => t + 1);
@@ -522,18 +524,49 @@ const VotingCitizenDashboard = () => {
             {/* VIEW CERTIFICATES */}
             {activeModal.type === 'certificates' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <div style={{ padding: '0.75rem', backgroundColor: '#f8fafc', borderRadius: '0.5rem', border: '1px solid #e2e8f0', fontSize: '0.86rem' }}>
+                <div style={{ padding: '0.75rem', backgroundColor: '#f8fafc', borderRadius: '0.5rem', border: '1px solid #e2e8f0', fontSize: '0.84rem' }}>
                   <strong>Sanction Order:</strong> {activeModal.project.sanctionOrder}<br />
                   <strong>Last Inspection:</strong> {activeModal.project.lastInspection}<br />
                   <strong>Audit Note:</strong> {activeModal.project.auditNotes}
                 </div>
                 {(activeModal.project.certificates || []).length === 0 ? (
-                  <p style={{ fontSize: '0.84rem', color: '#64748b', margin: 0 }}>No additional certificates uploaded yet.</p>
+                  <p style={{ fontSize: '0.84rem', color: '#64748b', margin: 0 }}>No certificates available.</p>
                 ) : (
                   (activeModal.project.certificates || []).map((cert) => (
-                    <div key={cert.id} style={{ padding: '0.75rem', border: '1px solid #e2e8f0', borderRadius: '0.5rem', fontSize: '0.85rem' }}>
-                      <div style={{ fontWeight: 700, color: '#15803d' }}>{cert.title}</div>
-                      <div style={{ color: '#64748b', fontSize: '0.8rem' }}>{cert.note} • {cert.uploadedAt}</div>
+                    <div
+                      key={cert.id}
+                      style={{
+                        padding: '0.75rem 0.85rem',
+                        border: '1px solid #bbf7d0',
+                        backgroundColor: '#f0fdf4',
+                        borderRadius: '0.5rem',
+                        fontSize: '0.84rem',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                        <div style={{ fontWeight: 800, color: '#0f294a' }}>{cert.title}</div>
+                        <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#15803d', backgroundColor: '#dcfce7', border: '1px solid #86efac', padding: '0.15rem 0.45rem', borderRadius: '4px', whiteSpace: 'nowrap' }}>
+                          {cert.status || 'OFFICIALLY CERTIFIED'}
+                        </span>
+                      </div>
+                      <div style={{ color: '#334155', fontSize: '0.76rem', marginTop: '0.25rem' }}>
+                        {cert.certNo && <><strong>Cert No:</strong> <span style={{ fontFamily: 'monospace' }}>{cert.certNo}</span> • </>}
+                        <strong>Date:</strong> {cert.uploadedAt}
+                      </div>
+                      <div style={{ color: '#475569', fontSize: '0.76rem', marginTop: '0.2rem' }}>{cert.note}</div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.45rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.72rem', color: '#15803d', fontWeight: 700 }}>
+                          ✓ {cert.digitalSeal || 'NIC e-Sign Verified • Govt. of Karnataka'}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          style={{ fontSize: '0.72rem', padding: '0.25rem 0.6rem' }}
+                          onClick={() => setPreviewDoc({ doc: cert, project: activeModal.project })}
+                        >
+                          View Govt Certificate
+                        </button>
+                      </div>
                     </div>
                   ))
                 )}
@@ -542,29 +575,81 @@ const VotingCitizenDashboard = () => {
 
             {/* VIEW VERIFIED & MATERIAL BILLS */}
             {activeModal.type === 'bills' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
                 <div>
-                  <h4 style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0f294a', marginBottom: '0.4rem' }}>Verified Financial Bills</h4>
+                  <h4 style={{ fontSize: '0.86rem', fontWeight: 800, color: '#0f294a', marginBottom: '0.45rem' }}>
+                    Verified Financial Bills (Khajane-II Approved)
+                  </h4>
                   {(activeModal.project.verifiedBills || []).length === 0 ? (
                     <p style={{ fontSize: '0.82rem', color: '#64748b', margin: 0 }}>No verified bills uploaded yet.</p>
                   ) : (
                     (activeModal.project.verifiedBills || []).map((doc) => (
-                      <div key={doc.id} style={{ padding: '0.65rem', border: '1px solid #bbf7d0', backgroundColor: '#f0fdf4', borderRadius: '0.5rem', fontSize: '0.84rem', marginBottom: '0.4rem' }}>
-                        <div style={{ fontWeight: 700, color: '#15803d' }}>{doc.title}</div>
-                        <div style={{ color: '#475569', fontSize: '0.78rem' }}>{doc.note} • {doc.uploadedAt}</div>
+                      <div key={doc.id} style={{ padding: '0.7rem 0.85rem', border: '1px solid #bbf7d0', backgroundColor: '#f0fdf4', borderRadius: '0.5rem', fontSize: '0.83rem', marginBottom: '0.45rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                          <div style={{ fontWeight: 800, color: '#15803d' }}>
+                            {doc.title} {doc.amountLakhs ? `— ₹${doc.amountLakhs} Lakhs` : ''}
+                          </div>
+                          <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#15803d', backgroundColor: '#dcfce7', border: '1px solid #86efac', padding: '0.15rem 0.45rem', borderRadius: '4px', whiteSpace: 'nowrap' }}>
+                            {doc.status || 'GOVT APPROVED'}
+                          </span>
+                        </div>
+                        <div style={{ color: '#334155', fontSize: '0.76rem', marginTop: '0.2rem' }}>
+                          {doc.billNo && <><strong>Bill No:</strong> <span style={{ fontFamily: 'monospace' }}>{doc.billNo}</span> • </>}
+                          <strong>Date:</strong> {doc.uploadedAt}
+                        </div>
+                        <div style={{ color: '#475569', fontSize: '0.76rem', marginTop: '0.15rem' }}>{doc.note}</div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.45rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '0.72rem', color: '#047857', fontWeight: 700 }}>
+                            ✓ {doc.digitalSeal || 'Khajane-II DDO Approved'}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            style={{ fontSize: '0.72rem', padding: '0.25rem 0.6rem' }}
+                            onClick={() => setPreviewDoc({ doc, project: activeModal.project })}
+                          >
+                            View Govt Bill
+                          </button>
+                        </div>
                       </div>
                     ))
                   )}
                 </div>
                 <div>
-                  <h4 style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0f294a', marginBottom: '0.4rem' }}>Material &amp; Requirement Bills</h4>
+                  <h4 style={{ fontSize: '0.86rem', fontWeight: 800, color: '#0f294a', marginBottom: '0.45rem' }}>
+                    Material &amp; Requirement Bills (e-Procurement Verified)
+                  </h4>
                   {(activeModal.project.materialBills || []).length === 0 ? (
                     <p style={{ fontSize: '0.82rem', color: '#64748b', margin: 0 }}>No material bills uploaded yet.</p>
                   ) : (
                     (activeModal.project.materialBills || []).map((doc) => (
-                      <div key={doc.id} style={{ padding: '0.65rem', border: '1px solid #e2e8f0', borderRadius: '0.5rem', fontSize: '0.84rem', marginBottom: '0.4rem' }}>
-                        <div style={{ fontWeight: 700, color: '#0f294a' }}>{doc.title}</div>
-                        <div style={{ color: '#64748b', fontSize: '0.78rem' }}>{doc.note} • {doc.uploadedAt}</div>
+                      <div key={doc.id} style={{ padding: '0.7rem 0.85rem', border: '1px solid #bae6fd', backgroundColor: '#f8fafc', borderRadius: '0.5rem', fontSize: '0.83rem', marginBottom: '0.45rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                          <div style={{ fontWeight: 800, color: '#0f294a' }}>
+                            {doc.title} {doc.amountLakhs ? `— ₹${doc.amountLakhs} Lakhs` : ''}
+                          </div>
+                          <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#0369a1', backgroundColor: '#e0f2fe', border: '1px solid #bae6fd', padding: '0.15rem 0.45rem', borderRadius: '4px', whiteSpace: 'nowrap' }}>
+                            {doc.status || 'VERIFIED'}
+                          </span>
+                        </div>
+                        <div style={{ color: '#334155', fontSize: '0.76rem', marginTop: '0.2rem' }}>
+                          {doc.billNo && <><strong>Voucher:</strong> <span style={{ fontFamily: 'monospace' }}>{doc.billNo}</span> • </>}
+                          <strong>Date:</strong> {doc.uploadedAt}
+                        </div>
+                        <div style={{ color: '#64748b', fontSize: '0.76rem', marginTop: '0.15rem' }}>{doc.note}</div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.45rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '0.72rem', color: '#0369a1', fontWeight: 700 }}>
+                            ✓ {doc.digitalSeal || 'e-Procurement Quality Cleared'}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{ fontSize: '0.72rem', padding: '0.25rem 0.6rem' }}
+                            onClick={() => setPreviewDoc({ doc, project: activeModal.project })}
+                          >
+                            View Material Bill
+                          </button>
+                        </div>
                       </div>
                     ))
                   )}
@@ -683,6 +768,11 @@ const VotingCitizenDashboard = () => {
           </div>
         </div>
       )}
+      <GovDocPreviewModal
+        doc={previewDoc?.doc}
+        project={previewDoc?.project}
+        onClose={() => setPreviewDoc(null)}
+      />
     </div>
   );
 };

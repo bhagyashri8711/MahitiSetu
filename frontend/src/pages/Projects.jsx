@@ -12,20 +12,16 @@ const Projects = () => {
 
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [department, setDepartment] = useState(searchParams.get('department') || 'All');
-  const [state, setState] = useState(searchParams.get('state') || 'All States');
+  const [state, setState] = useState(searchParams.get('state') || 'Karnataka');
   const [district, setDistrict] = useState(searchParams.get('district') || '');
   const [status, setStatus] = useState(searchParams.get('status') || '');
 
-  const states = ['All States', ...Object.keys(STATE_DISTRICTS)];
+  const states = Object.keys(STATE_DISTRICTS);
   const statuses = ['All', 'Approved', 'In Progress', 'Delayed', 'Completed', 'Proposed'];
 
   // Dynamically compute available districts based on selected state
   const getAvailableDistricts = () => {
-    if (state && state !== 'All States' && STATE_DISTRICTS[state]) {
-      return STATE_DISTRICTS[state];
-    }
-    // Return all districts across states
-    return Object.values(STATE_DISTRICTS).flat();
+    return STATE_DISTRICTS[state] || STATE_DISTRICTS.Karnataka || [];
   };
 
   const availableDistricts = getAvailableDistricts();
@@ -33,7 +29,7 @@ const Projects = () => {
   // Handle state selection change: auto-clear incompatible district
   const handleStateChange = (newState) => {
     setState(newState);
-    if (newState !== 'All States' && district) {
+    if (district) {
       const allowed = STATE_DISTRICTS[newState] || [];
       if (!allowed.includes(district)) {
         setDistrict('');
@@ -47,7 +43,7 @@ const Projects = () => {
       const params = {};
       if (search) params.search = search;
       if (department && department !== 'All') params.department = department;
-      if (state && state !== 'All States') params.state = state;
+      if (state) params.state = state;
       if (district) params.district = district;
       if (status && status !== 'All') params.status = status;
 
@@ -67,7 +63,7 @@ const Projects = () => {
               (p.department?.category && p.department.category.toLowerCase() === dLower)
           );
         }
-        if (state && state !== 'All States') {
+        if (state) {
           filtered = filtered.filter((p) => p.location?.state?.toLowerCase() === state.toLowerCase());
         }
         if (district) {
@@ -102,7 +98,7 @@ const Projects = () => {
             (p.department?.category && p.department.category.toLowerCase() === dLower)
         );
       }
-      if (state && state !== 'All States') {
+      if (state) {
         filtered = filtered.filter((p) => p.location?.state?.toLowerCase() === state.toLowerCase());
       }
       if (district) {
@@ -131,7 +127,7 @@ const Projects = () => {
   useEffect(() => {
     setDepartment(searchParams.get('department') || 'All');
     setSearch(searchParams.get('search') || '');
-    setState(searchParams.get('state') || 'All States');
+    setState(searchParams.get('state') || 'Karnataka');
     setDistrict(searchParams.get('district') || '');
     setStatus(searchParams.get('status') || '');
     fetchProjects();
@@ -142,7 +138,7 @@ const Projects = () => {
     const params = {};
     if (search) params.search = search;
     if (department && department !== 'All') params.department = department;
-    if (state && state !== 'All States') params.state = state;
+    if (state) params.state = state;
     if (district) params.district = district;
     if (status && status !== 'All') params.status = status;
     setSearchParams(params);
@@ -155,7 +151,7 @@ const Projects = () => {
           Public Development Works Registry
         </h1>
         <p style={{ color: 'var(--text-muted)' }}>
-          Inspect sanctioned infrastructure, irrigation, road flyovers, and hospital facilities across Karnataka, Maharashtra, and other states.
+          Inspect sanctioned infrastructure, irrigation, road flyovers, and hospital facilities across Karnataka.
         </p>
       </div>
 
@@ -223,7 +219,7 @@ const Projects = () => {
             >
               {states.map((st) => (
                 <option key={st} value={st}>
-                  {st === 'Karnataka' ? '⭐ Karnataka (Featured)' : st}
+                  {st}
                 </option>
               ))}
             </select>
@@ -232,7 +228,7 @@ const Projects = () => {
           {/* District Dropdown - Cascaded to Selected State */}
           <div>
             <label className="form-label">
-              District {state !== 'All States' && `(${state})`}
+              District ({state})
             </label>
             <select
               className="form-control"
@@ -240,11 +236,7 @@ const Projects = () => {
               onChange={(e) => setDistrict(e.target.value)}
             >
               <option value="">
-                {state === 'Karnataka'
-                  ? 'All Districts in Karnataka'
-                  : state !== 'All States'
-                  ? `All Districts in ${state}`
-                  : 'All Districts'}
+                All Districts in Karnataka
               </option>
               {availableDistricts.map((d) => (
                 <option key={d} value={d}>
@@ -322,29 +314,8 @@ const Projects = () => {
           <button
             type="button"
             onClick={() => {
-              setState('Maharashtra');
-              setDistrict('');
-              const next = { state: 'Maharashtra' };
-              if (department && department !== 'All') next.department = department;
-              setSearchParams(next);
-            }}
-            style={{
-              background: state === 'Maharashtra' ? '#0284c7' : '#f1f5f9',
-              color: state === 'Maharashtra' ? '#ffffff' : '#475569',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '0.2rem 0.6rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            Maharashtra
-          </button>
-          <button
-            type="button"
-            onClick={() => {
               setDepartment('All');
-              setState('All States');
+              setState('Karnataka');
               setDistrict('');
               setSearch('');
               setStatus('');
@@ -383,7 +354,7 @@ const Projects = () => {
                 const nextParams = {};
                 if (search) nextParams.search = search;
                 if (d.code !== 'All') nextParams.department = d.code;
-                if (state && state !== 'All States') nextParams.state = state;
+                if (state) nextParams.state = state;
                 if (district) nextParams.district = district;
                 if (status && status !== 'All') nextParams.status = status;
                 setSearchParams(nextParams);
@@ -423,7 +394,7 @@ const Projects = () => {
           <button
             type="button"
             onClick={() => {
-              setState('All States');
+              setState('Karnataka');
               setDistrict('');
               setSearchParams({});
             }}

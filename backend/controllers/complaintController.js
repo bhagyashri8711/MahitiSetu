@@ -121,49 +121,105 @@ const fileComplaint = async (req, res, next) => {
   }
 };
 
+// Helper: Sanitize citizen contact if anonymous
+const sanitizeComplaint = (complaint) => {
+  const data = complaint.toObject ? complaint.toObject() : { ...complaint };
+  if (data.citizenContact?.isAnonymous) {
+    delete data.citizenContact.email;
+    delete data.citizenContact.phone;
+  }
+  return data;
+};
+
 // @desc    Track complaint status by Tracking ID
 // @route   GET /api/complaints/track/:trackingId
 // @access  Public
 const trackComplaint = async (req, res, next) => {
   try {
     const { trackingId } = req.params;
-    const cleanId = trackingId ? trackingId.trim().toUpperCase() : '';
+    const cleanId = trackingId ? decodeURIComponent(trackingId).trim().toUpperCase() : '';
 
-    let complaint = null;
-    try {
-      complaint = await Complaint.findOne({ trackingId: cleanId })
-        .populate('project', 'title projectCode location status sanctionedBudget spentBudget')
-        .populate('department', 'name code ministry')
-        .populate('assignedOfficer', 'name designation')
-        .populate('statusHistory.updatedBy', 'name designation');
-    } catch (err) {
-      complaint = null;
-    }
-
-    // Fallback to dummy complaints if not found in database
-    if (!complaint) {
-      const foundDummy = dummyComplaints.find((c) => c.trackingId.toUpperCase() === cleanId);
-      if (foundDummy) {
-        complaint = foundDummy;
-      }
-    }
+    const complaint = await Complaint.findOne({ trackingId: cleanId })
+      .populate('project', 'title projectCode location status sanctionedBudget spentBudget')
+      .populate('department', 'name code ministry')
+      .populate('assignedOfficer', 'name designation')
+      .populate('statusHistory.updatedBy', 'name designation');
 
     if (!complaint) {
       return sendResponse(
         res,
         404,
-        `No grievance record found with tracking ID: ${trackingId}. Please verify your reference number.`
+        `No complaint record found with tracking ID: ${cleanId}. Please verify your reference number.`
       );
     }
 
-    // Sanitize citizen contact if anonymous
-    const complaintData = complaint.toObject ? complaint.toObject() : { ...complaint };
-    if (complaintData.citizenContact?.isAnonymous) {
-      delete complaintData.citizenContact.email;
-      delete complaintData.citizenContact.phone;
+    return sendResponse(res, 200, 'Complaint details retrieved successfully', sanitizeComplaint(complaint));
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get real complaints where official action has been taken or resolved
+// @route   GET /api/complaints/action-taken
+// @access  Public
+const getActionTakenComplaints = async (req, res, next) => {
+  try {
+    const complaints = await Complaint.find({ status: { $in: ['Action Taken', 'Resolved'] } })
+      .populate('project', 'title projectCode location status sanctionedBudget spentBudget')
+      .populate('department', 'name code ministry')
+      .populate('assignedOfficer', 'name designation')
+      .populate('statusHistory.updatedBy', 'name designation')
+      .sort({ updatedAt: -1 });
+
+    return sendResponse(
+      res,
+      200,
+      'Action-taken complaints retrieved successfully',
+      complaints.map(sanitizeComplaint)
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Search complaints by Tracking ID or Project Title / Project Code
+// @route   GET /api/complaints/search?q=...
+// @access  Public
+const searchComplaints = async (req, res, next) => {
+  try {
+    const rawQuery = (req.query.q || '').trim();
+    if (!rawQuery) {
+      return sendResponse(res, 200, 'Empty query', []);
     }
 
-    return sendResponse(res, 200, 'Complaint details retrieved successfully', complaintData);
+    const cleanUpper = rawQuery.toUpperCase();
+    const escaped = rawQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(escaped, 'i');
+
+    const matchingProjects = await Project.find({
+      $or: [{ projectCode: regex }, { title: regex }],
+    }).select('_id');
+
+    const projectIds = matchingProjects.map((p) => p._id);
+
+    const orFilters = [{ trackingId: cleanUpper }, { trackingId: regex }];
+    if (projectIds.length > 0) {
+      orFilters.push({ project: { $in: projectIds } });
+    }
+
+    const complaints = await Complaint.find({ $or: orFilters })
+      .populate('project', 'title projectCode location status sanctionedBudget spentBudget')
+      .populate('department', 'name code ministry')
+      .populate('assignedOfficer', 'name designation')
+      .populate('statusHistory.updatedBy', 'name designation')
+      .sort({ createdAt: -1 });
+
+    return sendResponse(
+      res,
+      200,
+      'Matching complaints retrieved successfully',
+      complaints.map(sanitizeComplaint)
+    );
   } catch (error) {
     next(error);
   }
@@ -302,6 +358,8 @@ const updateComplaintStatus = async (req, res, next) => {
 module.exports = {
   fileComplaint,
   trackComplaint,
+  getActionTakenComplaints,
+  searchComplaints,
   getComplaints,
   updateComplaintStatus,
 };

@@ -1,5 +1,5 @@
 // Comprehensive Demo Dataset for MahitiSetu
-// Supports Multi-State Projects (Karnataka with Belagavi focus, Maharashtra, Goa, Telangana)
+// Karnataka State Projects (with Belagavi focus)
 // Official Government Report SVGs used instead of external photos
 
 export const STATE_DISTRICTS = {
@@ -21,42 +21,6 @@ export const STATE_DISTRICTS = {
     'Bidar',
     'Gadag',
     'Uttara Kannada',
-  ],
-  Maharashtra: [
-    'Pune',
-    'Mumbai',
-    'Nagpur',
-    'Nashik',
-    'Kolhapur',
-    'Chhatrapati Sambhajinagar',
-    'Thane',
-    'Solapur',
-    'Amravati',
-    'Nanded',
-    'Satara',
-    'Sangli',
-  ],
-  Goa: [
-    'North Goa',
-    'South Goa',
-  ],
-  Telangana: [
-    'Hyderabad',
-    'Warangal',
-    'Nizamabad',
-    'Karimnagar',
-  ],
-  'Tamil Nadu': [
-    'Chennai',
-    'Coimbatore',
-    'Madurai',
-    'Salem',
-  ],
-  Gujarat: [
-    'Ahmedabad',
-    'Surat',
-    'Vadodara',
-    'Rajkot',
   ],
 };
 

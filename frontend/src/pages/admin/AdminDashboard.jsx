@@ -30,6 +30,7 @@ import {
   resolveUserDepartmentId,
 } from '../../data/authorityHierarchy';
 import Badge from '../../components/common/Badge';
+import GovDocPreviewModal from '../../components/common/GovDocPreviewModal';
 
 const AdminDashboard = () => {
   const { user, authorityWorkspace, updateAuthorityWorkspace } = useAuth();
@@ -68,6 +69,7 @@ const AdminDashboard = () => {
     status: 'In Progress',
   });
   const [editingItem, setEditingItem] = useState(null); // { listField, id, title, note }
+  const [previewDoc, setPreviewDoc] = useState(null);
 
   // New Project State
   const [newProject, setNewProject] = useState({
@@ -256,7 +258,7 @@ const AdminDashboard = () => {
         title: modalInput.billTitle || `Material & Requirement Bill (₹${addLakhs} Lakhs)`,
         amountLakhs: addLakhs,
         note: modalInput.note || 'Raw materials / equipment requirement bill',
-      });
+      }, project.materialBills || []);
     } else if (type === 'verified_bill') {
       const addLakhs = Number(modalInput.amountLakhs) || 0;
       syncService.updateProject(project.id, {
@@ -267,12 +269,12 @@ const AdminDashboard = () => {
         title: modalInput.billTitle || `Verified Payment Voucher (₹${addLakhs} Lakhs)`,
         amountLakhs: addLakhs,
         note: modalInput.note || 'Audited & approved by Authority',
-      });
+      }, project.verifiedBills || []);
     } else if (type === 'certificate') {
       syncService.addCertificate(project.id, {
         title: modalInput.docFileName ? `${modalInput.certType} (${modalInput.docFileName})` : modalInput.certType,
         note: modalInput.note || 'Official document / certificate published',
-      });
+      }, project.certificates || []);
     } else if (type === 'photo') {
       syncService.addSitePhoto(project.id, {
         caption: modalInput.photoCaption || 'Work-done geotagged site photo',
@@ -1231,7 +1233,7 @@ const AdminDashboard = () => {
                                           section.key === 'photos'
                                             ? { caption: editingItem.title, gps: editingItem.note }
                                             : { title: editingItem.title, note: editingItem.note };
-                                        syncService.updateProjectItem(liveModalProject.id, section.key, item.id, patch);
+                                        syncService.updateProjectItem(liveModalProject.id, section.key, item.id, patch, liveModalProject[section.key] || []);
                                         setEditingItem(null);
                                       }}
                                     >
@@ -1251,6 +1253,16 @@ const AdminDashboard = () => {
                                     </div>
                                   </div>
                                   <div style={{ display: 'flex', gap: '0.35rem', flexShrink: 0 }}>
+                                    {section.key !== 'photos' && (
+                                      <button
+                                        type="button"
+                                        className="btn btn-outline"
+                                        style={{ fontSize: '0.7rem', padding: '0.2rem 0.45rem', color: '#15803d', borderColor: '#86efac' }}
+                                        onClick={() => setPreviewDoc({ doc: item, project: liveModalProject })}
+                                      >
+                                        View
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       className="btn btn-outline"
@@ -1270,7 +1282,7 @@ const AdminDashboard = () => {
                                       type="button"
                                       className="btn btn-outline"
                                       style={{ fontSize: '0.7rem', padding: '0.2rem 0.45rem', color: '#dc2626', borderColor: '#fecaca' }}
-                                      onClick={() => syncService.deleteProjectItem(liveModalProject.id, section.key, item.id)}
+                                      onClick={() => syncService.deleteProjectItem(liveModalProject.id, section.key, item.id, liveModalProject[section.key] || [])}
                                     >
                                       Delete
                                     </button>
@@ -1575,6 +1587,11 @@ const AdminDashboard = () => {
           </div>
         </div>
       )}
+      <GovDocPreviewModal
+        doc={previewDoc?.doc}
+        project={previewDoc?.project}
+        onClose={() => setPreviewDoc(null)}
+      />
     </div>
   );
 };

@@ -3,6 +3,8 @@ const { body } = require('express-validator');
 const {
   fileComplaint,
   trackComplaint,
+  getActionTakenComplaints,
+  searchComplaints,
   getComplaints,
   updateComplaintStatus,
 } = require('../controllers/complaintController');
@@ -11,6 +13,12 @@ const { uploadEvidence } = require('../middleware/uploadMiddleware');
 const { validate } = require('../middleware/validateMiddleware');
 
 const router = express.Router();
+
+// Public: List real complaints with action taken or resolved
+router.get('/action-taken', getActionTakenComplaints);
+
+// Public: Search complaints by Tracking ID, Project Code, or Project Title
+router.get('/search', searchComplaints);
 
 // Public: Track complaint by unique tracking ID
 router.get('/track/:trackingId', trackComplaint);

@@ -1,24 +1,46 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, ShieldAlert, CheckCircle, Clock, AlertTriangle, FileText, Image as ImageIcon, MapPin, Sparkles } from 'lucide-react';
+import { Search, CheckCircle, Clock, AlertTriangle, FileText, Image as ImageIcon } from 'lucide-react';
 import { complaintService } from '../services/complaintService';
-import { dummyComplaints } from '../data/dummyData';
 import Badge from '../components/common/Badge';
 
 const TrackComplaint = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [trackingId, setTrackingId] = useState(searchParams.get('id') || 'MS-2026-BEL-01');
-  const [complaint, setComplaint] = useState(() => {
-    const initId = searchParams.get('id') || 'MS-2026-BEL-01';
-    return dummyComplaints.find((c) => c.trackingId === initId) || dummyComplaints[0];
-  });
+  const [queryInput, setQueryInput] = useState(searchParams.get('id') || searchParams.get('q') || '');
+  const [complaint, setComplaint] = useState(null);
+  const [matchingList, setMatchingList] = useState([]);
+  const [actionTakenList, setActionTakenList] = useState([]);
+  const [loadingActionTaken, setLoadingActionTaken] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const fetchComplaint = async (idToSearch) => {
+  // Load only real complaints where official action has been taken / resolved
+  useEffect(() => {
+    let mounted = true;
+    setLoadingActionTaken(true);
+    complaintService
+      .getActionTaken()
+      .then((res) => {
+        if (mounted && Array.isArray(res.data)) {
+          setActionTakenList(res.data);
+        }
+      })
+      .catch(() => {
+        if (mounted) setActionTakenList([]);
+      })
+      .finally(() => {
+        if (mounted) setLoadingActionTaken(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const fetchByTrackingId = async (idToSearch) => {
     if (!idToSearch.trim()) return;
     setLoading(true);
     setErrorMsg('');
+    setMatchingList([]);
     const cleanId = idToSearch.trim().toUpperCase();
 
     try {
@@ -26,106 +48,220 @@ const TrackComplaint = () => {
       if (res.data) {
         setComplaint(res.data);
       } else {
-        const found = dummyComplaints.find((c) => c.trackingId.toUpperCase() === cleanId);
-        if (found) setComplaint(found);
-        else setErrorMsg(`No complaint record found with tracking ID: ${cleanId}.`);
+        setComplaint(null);
+        setErrorMsg(`No complaint record found with tracking ID: ${cleanId}.`);
       }
     } catch (err) {
-      const found = dummyComplaints.find((c) => c.trackingId.toUpperCase() === cleanId);
-      if (found) {
-        setComplaint(found);
+      setComplaint(null);
+      setErrorMsg(err.response?.data?.message || `No complaint record found with tracking ID: ${cleanId}.`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const searchByQuery = async (rawQuery) => {
+    const cleanQuery = rawQuery.trim();
+    if (!cleanQuery) return;
+    setLoading(true);
+    setErrorMsg('');
+    setComplaint(null);
+    setMatchingList([]);
+
+    try {
+      const res = await complaintService.search(cleanQuery);
+      const matches = Array.isArray(res.data) ? res.data : [];
+      if (matches.length === 1) {
+        setComplaint(matches[0]);
+      } else if (matches.length > 1) {
+        setMatchingList(matches);
+        setComplaint(matches[0]);
       } else {
-        setErrorMsg(err.response?.data?.message || `No complaint record found with tracking ID: ${cleanId}.`);
-        setComplaint(null);
+        setErrorMsg(`No complaint record found for "${cleanQuery}". Only projects with a filed complaint can be tracked.`);
       }
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || `Unable to search complaints for "${cleanQuery}".`);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    const id = searchParams.get('id');
-    if (id) {
-      setTrackingId(id);
-      fetchComplaint(id);
+    const idParam = searchParams.get('id');
+    const qParam = searchParams.get('q');
+    if (idParam) {
+      setQueryInput(idParam);
+      fetchByTrackingId(idParam);
+    } else if (qParam) {
+      setQueryInput(qParam);
+      searchByQuery(qParam);
     } else {
-      fetchComplaint('MS-2026-BEL-01');
+      setQueryInput('');
+      setComplaint(null);
+      setMatchingList([]);
+      setErrorMsg('');
     }
   }, [searchParams]);
 
   const handleSearch = (e) => {
     e.preventDefault();
-    if (trackingId.trim()) {
-      setSearchParams({ id: trackingId.trim() });
-      fetchComplaint(trackingId.trim());
-    }
+    const q = queryInput.trim();
+    if (!q) return;
+    setSearchParams({ q });
   };
 
-  const selectSample = (sampleId) => {
-    setTrackingId(sampleId);
-    setSearchParams({ id: sampleId });
-    fetchComplaint(sampleId);
+  const selectComplaint = (selected) => {
+    setQueryInput(selected.trackingId);
+    setSearchParams({ id: selected.trackingId });
+  };
+
+  const clearSelection = () => {
+    setQueryInput('');
+    setComplaint(null);
+    setMatchingList([]);
+    setErrorMsg('');
+    setSearchParams({});
   };
 
   return (
     <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem', maxWidth: '840px' }}>
-      <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
+      <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
         <h1 style={{ fontSize: '2.25rem', fontWeight: 800, color: 'var(--secondary)' }}>
-          Track Citizen Complaint & Discrepancy Status
+          Track Citizen Complaint &amp; Discrepancy Status
         </h1>
-        <p style={{ color: 'var(--text-muted)', maxWidth: '620px', margin: '0.5rem auto 0' }}>
-          Enter your unique Tracking ID to monitor the departmental investigation, field audit, and resolution progress in real time.
+        <p style={{ color: 'var(--text-muted)', maxWidth: '640px', margin: '0.5rem auto 0' }}>
+          Enter a Tracking ID or Project Name / Project Code to monitor complaints filed by citizens, departmental inspection, and actions taken.
         </p>
 
         {/* Tracking Search Form */}
-        <form onSubmit={handleSearch} style={{ display: 'flex', gap: '0.5rem', maxWidth: '520px', margin: '1.75rem auto 0.75rem' }}>
+        <form onSubmit={handleSearch} style={{ display: 'flex', gap: '0.5rem', maxWidth: '580px', margin: '1.75rem auto 0.75rem' }}>
           <input
             type="text"
             className="form-control"
-            placeholder="Enter Tracking ID (e.g. MS-2026-PUN-01)"
-            value={trackingId}
-            onChange={(e) => setTrackingId(e.target.value)}
-            style={{ textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}
+            placeholder="Enter Tracking ID (e.g. MS-2026-...) or Project Name / Code"
+            value={queryInput}
+            onChange={(e) => setQueryInput(e.target.value)}
+            style={{ fontWeight: 600 }}
           />
-          <button type="submit" className="btn btn-primary" style={{ padding: '0.65rem 1.5rem' }}>
+          <button type="submit" className="btn btn-primary" style={{ padding: '0.65rem 1.5rem', whiteSpace: 'nowrap' }}>
             <Search size={18} /> Track
           </button>
-        </form>
-
-        {/* Quick Demo Sample Selector */}
-        <div style={{ marginTop: '0.75rem', fontSize: '0.825rem', color: 'var(--text-muted)' }}>
-          <span style={{ fontWeight: 600, marginRight: '0.5rem' }}>Try Demo Reports:</span>
-          {dummyComplaints.map((c) => (
-            <button
-              key={c.trackingId}
-              type="button"
-              onClick={() => selectSample(c.trackingId)}
-              style={{
-                background: trackingId === c.trackingId ? '#0284c7' : '#e0f2fe',
-                color: trackingId === c.trackingId ? '#ffffff' : '#0369a1',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '0.2rem 0.55rem',
-                fontSize: '0.775rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                margin: '0.2rem',
-                transition: 'all 0.2s',
-              }}
-            >
-              {c.trackingId} ({c.status})
+          {(complaint || errorMsg) && (
+            <button type="button" onClick={clearSelection} className="btn btn-secondary" style={{ padding: '0.65rem 1rem', whiteSpace: 'nowrap' }}>
+              Clear
             </button>
-          ))}
-        </div>
+          )}
+        </form>
       </div>
 
-      {loading && <div style={{ textAlign: 'center', padding: '3rem 0', color: 'var(--text-muted)' }}>Searching government complaint registry...</div>}
+      {/* Multiple matches selector when searching by Project Name/Code */}
+      {matchingList.length > 1 && (
+        <div className="card" style={{ marginBottom: '1.5rem', padding: '1rem 1.25rem', backgroundColor: '#f8fafc' }}>
+          <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#0f294a', marginBottom: '0.5rem' }}>
+            Found {matchingList.length} complaints matching this project (click to inspect):
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            {matchingList.map((m) => (
+              <button
+                key={m.trackingId}
+                type="button"
+                onClick={() => setComplaint(m)}
+                style={{
+                  background: complaint?.trackingId === m.trackingId ? '#0284c7' : '#e0f2fe',
+                  color: complaint?.trackingId === m.trackingId ? '#ffffff' : '#0369a1',
+                  border: 'none',
+                  borderRadius: '6px',
+                  padding: '0.35rem 0.75rem',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {m.trackingId} &bull; {m.status}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {loading && <div style={{ textAlign: 'center', padding: '3rem 0', color: 'var(--text-muted)' }}>Searching complaint registry...</div>}
 
       {errorMsg && (
-        <div className="card" style={{ textAlign: 'center', padding: '2rem', borderLeft: '4px solid #ef4444' }}>
+        <div className="card" style={{ textAlign: 'center', padding: '2rem', borderLeft: '4px solid #ef4444', marginBottom: '1.5rem' }}>
           <AlertTriangle size={32} color="#ef4444" style={{ margin: '0 auto 0.5rem' }} />
-          <h3 style={{ fontSize: '1.15rem', color: '#991b1b' }}>Tracking ID Not Found</h3>
+          <h3 style={{ fontSize: '1.15rem', color: '#991b1b' }}>Complaint Not Found</h3>
           <p style={{ color: 'var(--text-muted)', marginTop: '0.25rem' }}>{errorMsg}</p>
+        </div>
+      )}
+
+      {/* Real Action-Taken / Resolved Projects & Complaints List */}
+      {!complaint && !loading && (
+        <div className="card" style={{ padding: '1.5rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f294a', margin: 0, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <CheckCircle size={18} color="#16a34a" />
+              Projects With Action Taken / Resolved Complaints
+            </h2>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+              {actionTakenList.length} Record(s)
+            </span>
+          </div>
+
+          {loadingActionTaken ? (
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.88rem', padding: '0.5rem 0' }}>
+              Loading action-taken complaints...
+            </div>
+          ) : actionTakenList.length === 0 ? (
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.88rem', padding: '0.5rem 0' }}>
+              No action-taken complaints recorded yet. Use the search box above to look up any newly filed Tracking ID or project.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              {actionTakenList.map((item) => (
+                <button
+                  key={item._id || item.trackingId}
+                  type="button"
+                  onClick={() => selectComplaint(item)}
+                  style={{
+                    textAlign: 'left',
+                    background: '#f8fafc',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                    padding: '0.85rem 1rem',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '1rem',
+                    width: '100%',
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 800, color: 'var(--primary)', fontSize: '0.92rem' }}>
+                        {item.trackingId}
+                      </span>
+                      {item.project?.projectCode && (
+                        <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#475569', background: '#e2e8f0', padding: '0.1rem 0.45rem', borderRadius: '4px' }}>
+                          {item.project.projectCode}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.9rem', marginTop: '0.2rem' }}>
+                      {item.project?.title || item.subject}
+                    </div>
+                    {item.investigationReport?.actionTaken && (
+                      <div style={{ fontSize: '0.8rem', color: '#166534', marginTop: '0.2rem' }}>
+                        <strong>Action Taken:</strong> {item.investigationReport.actionTaken}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ flexShrink: 0 }}>
+                    <Badge status={item.status} />
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

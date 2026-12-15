@@ -1,5 +1,6 @@
 // Complete 31-District Karnataka Hierarchy & Level-Based Projects for MahitiSetu
 // Supports Department -> District -> Taluka -> Gram Panchayat cascading selection
+import { buildOfficialGovRecords } from '../utils/govDocGenerator.js';
 
 export const AUTHORITY_DEPARTMENTS = [
   {
@@ -195,6 +196,17 @@ export function resolveUserDepartmentId(user) {
 }
 
 export function getProjectsForJurisdiction({ departmentId, districtId, talukaId, gramPanchayatId }) {
+  const attachDocs = (items) =>
+    items.map((p) => {
+      const govDocs = buildOfficialGovRecords(p);
+      return {
+        ...p,
+        verifiedBills: p.verifiedBills || govDocs.verifiedBills,
+        materialBills: p.materialBills || govDocs.materialBills,
+        certificates: p.certificates || govDocs.certificates,
+      };
+    });
+
   if (!departmentId) return [];
   const tpl = DEPT_PROJECT_TEMPLATES[departmentId] || DEPT_PROJECT_TEMPLATES.PWD;
 
@@ -248,7 +260,7 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
         }
       );
     });
-    return allDistrictWorks;
+    return attachDocs(allDistrictWorks);
   }
 
   const district = JURISDICTION_HIERARCHY.find((d) => d.id === districtId);
@@ -259,9 +271,9 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
   const codePrefix = district.id.slice(0, 3).toUpperCase();
 
   if (gp) {
-    return [
+    return attachDocs([
       {
-        id: `PRJ-${codePrefix}-GP-01`,
+        id: `PRJ-${codePrefix}-${departmentId}-GP-01`,
         title: tpl.gp(gp.name),
         department: departmentId,
         districtId,
@@ -282,7 +294,7 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
         auditNotes: 'Site inspection completed; material quality verified.',
       },
       {
-        id: `PRJ-${codePrefix}-GP-02`,
+        id: `PRJ-${codePrefix}-${departmentId}-GP-02`,
         title: `${gp.name.replace(' Gram Panchayat', '')} Community Hall & Drainage Repair`,
         department: departmentId,
         districtId,
@@ -302,13 +314,13 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
         discrepancyFlag: false,
         auditNotes: 'Final measurement book (MB) verified by Junior Engineer.',
       },
-    ];
+    ]);
   }
 
   if (taluk) {
-    return [
+    return attachDocs([
       {
-        id: `PRJ-${codePrefix}-TLK-01`,
+        id: `PRJ-${codePrefix}-${departmentId}-TLK-01`,
         title: tpl.taluka(taluk.name),
         department: departmentId,
         districtId,
@@ -327,13 +339,13 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
         discrepancyFlag: false,
         auditNotes: 'Covers multiple Gram Panchayats in the taluk.',
       },
-    ];
+    ]);
   }
 
   // District Level Major Infrastructure
-  return [
+  return attachDocs([
     {
-      id: `PRJ-${codePrefix}-DIST-01`,
+      id: `PRJ-${codePrefix}-${departmentId}-DIST-01`,
       title: tpl.district(district.name),
       department: departmentId,
       districtId,
@@ -352,7 +364,7 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
       auditNotes: 'Quarterly quality core-cut & structural audit passed.',
     },
     {
-      id: `PRJ-${codePrefix}-DIST-02`,
+      id: `PRJ-${codePrefix}-${departmentId}-DIST-02`,
       title: `${district.name} Regional Works & Arterial Infrastructure Upgrade`,
       department: departmentId,
       districtId,
@@ -370,5 +382,5 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
       discrepancyFlag: true,
       auditNotes: '3rd RA Bill flagged for material quantity verification.',
     },
-  ];
+  ]);
 }

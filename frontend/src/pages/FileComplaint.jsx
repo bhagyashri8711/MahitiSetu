@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
-import { AlertCircle, Upload, MapPin, CheckCircle2, Shield, Copy } from 'lucide-react';
+import { AlertCircle, Upload, MapPin, CheckCircle2, Shield, Copy, Loader2, ExternalLink } from 'lucide-react';
 import { complaintService } from '../services/complaintService';
 import { projectService } from '../services/projectService';
 import { dummyProjects, STATE_DISTRICTS } from '../data/dummyData';
@@ -22,9 +22,12 @@ const FileComplaint = () => {
   const [citizenEmail, setCitizenEmail] = useState(user ? user.email : '');
   const [citizenPhone, setCitizenPhone] = useState(user ? user.phone : '');
   const [isAnonymous, setIsAnonymous] = useState(false);
-  const [latitude, setLatitude] = useState('15.8497');
-  const [longitude, setLongitude] = useState('74.4977');
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
   const [landmark, setLandmark] = useState('');
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsAccuracy, setGpsAccuracy] = useState(null);
+  const [gpsStatus, setGpsStatus] = useState(null);
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(false);
   const [successData, setSuccessData] = useState(null);
@@ -41,25 +44,106 @@ const FileComplaint = () => {
     'Other',
   ];
 
+  const handleGetLocation = () => {
+    if (!('geolocation' in navigator)) {
+      setGpsStatus({
+        type: 'error',
+        text: 'GPS geolocation is not supported by this browser. Please enter coordinates or landmark manually.',
+      });
+      return;
+    }
+
+    setGpsLoading(true);
+    setGpsStatus({ type: 'info', text: 'Acquiring your current GPS coordinates...' });
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        const acc = Math.round(pos.coords.accuracy || 0);
+
+        setLatitude(lat);
+        setLongitude(lng);
+        setGpsAccuracy(acc);
+
+        // Reverse geocode via OpenStreetMap Nominatim to fill landmark & district
+        try {
+          const resp = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`,
+            { headers: { Accept: 'application/json' } }
+          );
+          if (resp.ok) {
+            const geo = await resp.json();
+            const addr = geo.address || {};
+            const landmarkParts = [
+              addr.road || addr.pedestrian || addr.residential,
+              addr.neighbourhood || addr.suburb || addr.village || addr.town,
+              addr.city || addr.county || addr.state_district,
+              addr.postcode,
+            ].filter(Boolean);
+            const resolvedPlace = landmarkParts.join(', ') || geo.display_name || '';
+            if (resolvedPlace) {
+              setLandmark(resolvedPlace);
+            }
+
+            // Match detected state & district if present in dropdowns
+            const detectedState = addr.state;
+            if (detectedState && STATE_DISTRICTS[detectedState]) {
+              setSelectedState(detectedState);
+              const rawDist = (addr.state_district || addr.city || addr.county || '')
+                .replace(/\s*District$/i, '')
+                .trim();
+              const matchedDist = STATE_DISTRICTS[detectedState].find(
+                (d) =>
+                  d.toLowerCase() === rawDist.toLowerCase() ||
+                  rawDist.toLowerCase().includes(d.toLowerCase())
+              );
+              if (matchedDist) setSelectedDistrict(matchedDist);
+            }
+          }
+        } catch {
+          // Offline / reverse-geocode blocked: coordinates are still captured accurately
+        }
+
+        setGpsLoading(false);
+        setGpsStatus({
+          type: 'success',
+          text: `Live GPS location pinned: ${lat}, ${lng}${acc ? ` (±${acc}m accuracy)` : ''}`,
+        });
+      },
+      (err) => {
+        setGpsLoading(false);
+        let msg = 'Unable to retrieve GPS location. Please enter coordinates or landmark manually.';
+        if (err.code === 1) {
+          msg = 'Location permission denied. Please allow Location access in your browser address bar and click GPS Pin again.';
+        } else if (err.code === 2) {
+          msg = 'Device location is currently unavailable. Try enabling Windows/device Location Services or enter landmark manually.';
+        } else if (err.code === 3) {
+          msg = 'GPS request timed out. Please click GPS Pin again or enter your nearest landmark manually.';
+        }
+        setGpsStatus({ type: 'error', text: msg });
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  };
+
   useEffect(() => {
     projectService.getAll({ limit: 50 }).then((res) => {
       if (res.data) setProjects(res.data);
     }).catch(() => {});
-  }, []);
 
-  const handleGetLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setLatitude(pos.coords.latitude.toFixed(6));
-          setLongitude(pos.coords.longitude.toFixed(6));
-        },
-        () => {
-          alert('Unable to retrieve GPS location. You may enter landmarks manually.');
-        }
-      );
+    // Auto-pin if browser geolocation permission was already granted
+    if (navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: 'geolocation' })
+        .then((perm) => {
+          if (perm.state === 'granted') {
+            handleGetLocation();
+          }
+        })
+        .catch(() => {});
     }
-  };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -82,6 +166,8 @@ const FileComplaint = () => {
         formData.append('citizenEmail', citizenEmail);
         formData.append('citizenPhone', citizenPhone);
       }
+      formData.append('state', selectedState);
+      formData.append('district', selectedDistrict);
       if (latitude) formData.append('latitude', latitude);
       if (longitude) formData.append('longitude', longitude);
       if (landmark) formData.append('landmark', landmark);
@@ -171,7 +257,7 @@ const FileComplaint = () => {
             >
               {Object.keys(STATE_DISTRICTS).map((st) => (
                 <option key={st} value={st}>
-                  {st === 'Karnataka' ? '⭐ Karnataka (Featured)' : st}
+                  {st}
                 </option>
               ))}
             </select>
@@ -244,21 +330,105 @@ const FileComplaint = () => {
 
         {/* Geo Location */}
         <div className="form-group">
-          <label className="form-label">Site Location & Coordinates</label>
+          <label className="form-label">Site Location &amp; Coordinates</label>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '0.75rem', marginBottom: '0.5rem' }}>
-            <input type="text" className="form-control" placeholder="Latitude (optional)" value={latitude} onChange={(e) => setLatitude(e.target.value)} />
-            <input type="text" className="form-control" placeholder="Longitude (optional)" value={longitude} onChange={(e) => setLongitude(e.target.value)} />
-            <button type="button" onClick={handleGetLocation} className="btn btn-secondary" style={{ padding: '0.65rem 1rem', fontSize: '0.85rem' }}>
-              <MapPin size={16} /> GPS Pin
+            <input
+              type="text"
+              className="form-control"
+              placeholder="Latitude (click GPS Pin)"
+              value={latitude}
+              onChange={(e) => setLatitude(e.target.value)}
+            />
+            <input
+              type="text"
+              className="form-control"
+              placeholder="Longitude (click GPS Pin)"
+              value={longitude}
+              onChange={(e) => setLongitude(e.target.value)}
+            />
+            <button
+              type="button"
+              onClick={handleGetLocation}
+              disabled={gpsLoading}
+              className="btn btn-secondary"
+              style={{
+                padding: '0.65rem 1rem',
+                fontSize: '0.85rem',
+                backgroundColor: gpsLoading ? '#94a3b8' : '#0284c7',
+                color: '#ffffff',
+                borderColor: '#0284c7',
+                fontWeight: 700,
+              }}
+            >
+              {gpsLoading ? <Loader2 size={16} className="animate-spin" /> : <MapPin size={16} />}
+              <span>{gpsLoading ? 'Locating...' : 'GPS Pin'}</span>
             </button>
           </div>
           <input
             type="text"
             className="form-control"
-            placeholder="Nearest Landmark / Kilometer Marker / Village"
+            placeholder="Nearest Landmark / Kilometer Marker / Village (auto-filled by GPS Pin)"
             value={landmark}
             onChange={(e) => setLandmark(e.target.value)}
           />
+
+          {gpsStatus && (
+            <div
+              style={{
+                marginTop: '0.5rem',
+                padding: '0.45rem 0.75rem',
+                borderRadius: '6px',
+                fontSize: '0.8rem',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
+                backgroundColor:
+                  gpsStatus.type === 'success'
+                    ? '#ecfdf5'
+                    : gpsStatus.type === 'error'
+                    ? '#fef2f2'
+                    : '#f0f9ff',
+                color:
+                  gpsStatus.type === 'success'
+                    ? '#047857'
+                    : gpsStatus.type === 'error'
+                    ? '#b91c1c'
+                    : '#0369a1',
+                border:
+                  gpsStatus.type === 'success'
+                    ? '1px solid #a7f3d0'
+                    : gpsStatus.type === 'error'
+                    ? '1px solid #fecaca'
+                    : '1px solid #bae6fd',
+              }}
+            >
+              <span>{gpsStatus.text}</span>
+              {latitude && longitude && (
+                <a
+                  href={`https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=16/${latitude}/${longitude}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: '#0284c7', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.25rem', textDecoration: 'none' }}
+                >
+                  Open Map <ExternalLink size={12} />
+                </a>
+              )}
+            </div>
+          )}
+
+          {latitude && longitude && !Number.isNaN(Number(latitude)) && !Number.isNaN(Number(longitude)) && (
+            <div style={{ marginTop: '0.6rem', borderRadius: '8px', overflow: 'hidden', border: '1px solid #cbd5e1' }}>
+              <iframe
+                title="Pinned Complaint Location"
+                src={`https://www.openstreetmap.org/export/embed.html?bbox=${(Number(longitude) - 0.008).toFixed(5)},${(Number(latitude) - 0.006).toFixed(5)},${(Number(longitude) + 0.008).toFixed(5)},${(Number(latitude) + 0.006).toFixed(5)}&layer=mapnik&marker=${latitude},${longitude}`}
+                style={{ width: '100%', height: '165px', border: 'none', display: 'block' }}
+                loading="lazy"
+              />
+            </div>
+          )}
         </div>
 
         {/* Evidence Upload (Cloudinary) */}

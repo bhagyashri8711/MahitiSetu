@@ -9,9 +9,21 @@ export const complaintService = {
     return response.data;
   },
 
-  // Public: Track grievance status by tracking ID
+  // Public: Track complaint status by tracking ID
   track: async (trackingId) => {
-    const response = await api.get(`/complaints/track/${trackingId}`);
+    const response = await api.get(`/complaints/track/${encodeURIComponent(trackingId)}`);
+    return response.data;
+  },
+
+  // Public: List real complaints where action has been taken / resolved
+  getActionTaken: async () => {
+    const response = await api.get('/complaints/action-taken');
+    return response.data;
+  },
+
+  // Public: Search complaints by Tracking ID, Project Code, or Project Title
+  search: async (q) => {
+    const response = await api.get('/complaints/search', { params: { q } });
     return response.data;
   },
 

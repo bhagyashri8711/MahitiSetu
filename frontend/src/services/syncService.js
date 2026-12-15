@@ -1,4 +1,5 @@
 import { getProjectsForJurisdiction } from '../data/authorityHierarchy';
+import { buildOfficialGovRecords } from '../utils/govDocGenerator';
 
 const OVERRIDES_KEY = 'mahitsetu_project_overrides_v1';
 const CUSTOM_PROJECTS_KEY = 'mahitsetu_custom_projects_v1';
@@ -47,14 +48,17 @@ export const syncService = {
     return next;
   },
 
-  addCertificate(projectId, cert) {
+  addCertificate(projectId, cert, baseList = []) {
     const all = this.getOverrides();
     const prev = all[projectId] || {};
-    const existing = prev.certificates || [];
+    const existing = prev.certificates !== undefined ? prev.certificates : baseList;
     const next = [
       {
         id: 'CERT-' + Date.now(),
         uploadedAt: new Date().toISOString().split('T')[0],
+        status: 'OFFICIALLY CERTIFIED',
+        digitalSeal: 'NIC e-Sign Verified • Govt. of Karnataka',
+        kind: 'certificate',
         ...cert,
       },
       ...existing,
@@ -65,14 +69,18 @@ export const syncService = {
     return next;
   },
 
-  addMaterialBill(projectId, bill) {
+  addMaterialBill(projectId, bill, baseList = []) {
     const all = this.getOverrides();
     const prev = all[projectId] || {};
-    const existing = prev.materialBills || [];
+    const existing = prev.materialBills !== undefined ? prev.materialBills : baseList;
     const next = [
       {
         id: 'MAT-' + Date.now(),
+        billNo: 'EPROC/GOK/MAT/' + Date.now().toString().slice(-5),
         uploadedAt: new Date().toISOString().split('T')[0],
+        status: 'MATERIAL VERIFIED',
+        digitalSeal: 'e-Procurement Material Quality Cleared (GOK)',
+        kind: 'material_bill',
         ...bill,
       },
       ...existing,
@@ -83,14 +91,19 @@ export const syncService = {
     return next;
   },
 
-  addVerifiedBill(projectId, bill) {
+  addVerifiedBill(projectId, bill, baseList = []) {
     const all = this.getOverrides();
     const prev = all[projectId] || {};
-    const existing = prev.verifiedBills || [];
+    const existing = prev.verifiedBills !== undefined ? prev.verifiedBills : baseList;
     const next = [
       {
         id: 'VFB-' + Date.now(),
+        billNo: 'KHJ2/GOK/DDO/' + Date.now().toString().slice(-5),
+        treasuryToken: 'GOK-DDO-' + Date.now().toString().slice(-6),
         uploadedAt: new Date().toISOString().split('T')[0],
+        status: 'GOVT APPROVED • PAID',
+        digitalSeal: 'Digitally Signed • Khajane-II (Govt. of Karnataka)',
+        kind: 'verified_bill',
         ...bill,
       },
       ...existing,
@@ -111,7 +124,7 @@ export const syncService = {
 
   addCustomProject(project) {
     const list = this.getCustomProjects();
-    const newProj = {
+    const baseProj = {
       id: 'PRJ-NEW-' + Date.now().toString().slice(-5),
       utilizedLakhs: 0,
       progress: 0,
@@ -121,6 +134,13 @@ export const syncService = {
       discrepancyFlag: false,
       auditNotes: 'Newly sanctioned work published by Authority.',
       ...project,
+    };
+    const govDocs = buildOfficialGovRecords(baseProj);
+    const newProj = {
+      ...baseProj,
+      verifiedBills: baseProj.verifiedBills || govDocs.verifiedBills,
+      materialBills: baseProj.materialBills || govDocs.materialBills,
+      certificates: baseProj.certificates || govDocs.certificates,
     };
     list.unshift(newProj);
     localStorage.setItem(CUSTOM_PROJECTS_KEY, JSON.stringify(list));
@@ -154,10 +174,10 @@ export const syncService = {
     emitSync();
   },
 
-  updateProjectItem(projectId, listField, itemId, patch) {
+  updateProjectItem(projectId, listField, itemId, patch, baseList = []) {
     const all = this.getOverrides();
     const prev = all[projectId] || {};
-    const existing = prev[listField] || [];
+    const existing = prev[listField] !== undefined ? prev[listField] : baseList;
     const next = existing.map((item) =>
       item.id === itemId ? { ...item, ...patch, updatedAt: new Date().toISOString() } : item
     );
@@ -167,10 +187,10 @@ export const syncService = {
     return next;
   },
 
-  deleteProjectItem(projectId, listField, itemId) {
+  deleteProjectItem(projectId, listField, itemId, baseList = []) {
     const all = this.getOverrides();
     const prev = all[projectId] || {};
-    const existing = prev[listField] || [];
+    const existing = prev[listField] !== undefined ? prev[listField] : baseList;
     const next = existing.filter((item) => item.id !== itemId);
     all[projectId] = { ...prev, [listField]: next, updatedAt: new Date().toISOString() };
     localStorage.setItem(OVERRIDES_KEY, JSON.stringify(all));
@@ -194,8 +214,15 @@ export const syncService = {
     return [...custom, ...base]
       .filter((p) => !deletedIds.has(p.id))
       .map((p) => {
+        const govDocs = buildOfficialGovRecords(p);
+        const mergedBase = {
+          ...p,
+          verifiedBills: p.verifiedBills || govDocs.verifiedBills,
+          materialBills: p.materialBills || govDocs.materialBills,
+          certificates: p.certificates || govDocs.certificates,
+        };
         const ov = overrides[p.id];
-        return ov ? { ...p, ...ov } : p;
+        return ov ? { ...mergedBase, ...ov } : mergedBase;
       });
   },
 

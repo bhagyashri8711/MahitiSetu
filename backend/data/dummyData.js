@@ -196,103 +196,6 @@ const dummyDepartments = [
 ];
 
 const dummyProjects = [
-  // 1. PWD - Infrastructure
-  {
-    _id: '6650a12b3c4d5e6f7a8b9c10',
-    projectCode: 'KA-PRJ-2026-BEL01',
-    title: 'Belagavi Smart City Ring Road & Flyover Expansion Corridor',
-    description:
-      'Construction of a 14.2 km 6-lane bypass corridor and grade-separated 1.8 km flyover connecting Khanapur Road, Chennamma Circle, and Sambra Airport node to decongest central Belagavi freight transit.',
-    department: dummyDepartments[0],
-    schemeName: 'Kalyan-Karnataka Urban Connectivity Scheme',
-    sanctionOrderNo: 'GO-FD-PWD/2026/BLG-SAN-108',
-    sanctionDate: new Date('2026-01-14'),
-    sanctionedBudget: 580000000, // ₹ 58.00 Cr
-    allocatedBudget: 450000000,
-    spentBudget: 412000000, // ₹ 41.20 Cr
-    startDate: new Date('2026-02-01'),
-    expectedCompletionDate: new Date('2026-12-31'),
-    status: 'In Progress',
-    overallProgress: 72,
-    location: {
-      state: 'Karnataka',
-      district: 'Belagavi',
-      taluka: 'Belagavi',
-      villageOrCity: 'Belagavi City',
-      address: 'Khanapur Road to Chennamma Circle Junction KM 0 to KM 14',
-      coordinates: { latitude: 15.8497, longitude: 74.4977 },
-    },
-    contractor: {
-      name: 'M/s Kalyan Karnataka Infra Ltd',
-      company: 'Kalyan Karnataka Highway Constructors',
-      licenseNo: 'KA-PWD-CL1-2024-902',
-      contactPhone: '+91 831 248 1199',
-      awardedAmount: 565000000,
-    },
-    nodalOfficer: {
-      name: 'Er. Basavaraj Patil',
-      designation: 'Executive Engineer (PWD Belagavi Division)',
-      email: 'ee.belagavi@mahitsetu.gov.in',
-      phone: '+91 831 240 5678',
-    },
-    milestones: [
-      {
-        title: 'Geotechnical Bore Testing & Heavy Flyover Pier Castings',
-        progressPercentage: 100,
-        fundDisbursed: 145000000,
-        status: 'Completed',
-        targetDate: new Date('2026-04-15'),
-      },
-      {
-        title: 'Pre-Stressed Girder Launching & Concrete Deck Slabs',
-        progressPercentage: 100,
-        fundDisbursed: 174000000,
-        status: 'Completed',
-        targetDate: new Date('2026-08-30'),
-      },
-      {
-        title: 'Dense Bituminous Macadam (DBM) & 50mm Wearing Course',
-        progressPercentage: 65,
-        fundDisbursed: 93000000,
-        status: 'In Progress',
-        targetDate: new Date('2026-10-31'),
-      },
-      {
-        title: 'Smart LED High-Mast Lighting & Crash Barrier Installation',
-        progressPercentage: 25,
-        fundDisbursed: 0,
-        status: 'Pending',
-        targetDate: new Date('2026-12-31'),
-      },
-    ],
-    documents: [
-      {
-        title: 'Government Sanction Order (GO-FD-PWD/2026/BLG-SAN-108)',
-        documentType: 'Sanction Order',
-        fileUrl: '/documents/govt_sanction_order_karnataka.svg',
-        uploadedAt: new Date('2026-01-16'),
-      },
-      {
-        title: 'Official Quality Control Site Audit & Laboratory Core Test Report',
-        documentType: 'Audit Report',
-        fileUrl: '/documents/govt_inspection_report_belagavi.svg',
-        uploadedAt: new Date('2026-10-09'),
-      },
-    ],
-    photoUpdates: [
-      {
-        caption: 'Geo-tagged field inspection plate of surface core sampling in Belagavi',
-        imageUrl: '/documents/evidence_road_cracks_belagavi.svg',
-        uploadedAt: new Date('2026-10-08'),
-      },
-      {
-        caption: 'Official inspection document and laboratory test certificate',
-        imageUrl: '/documents/govt_inspection_report_belagavi.svg',
-        uploadedAt: new Date('2026-10-09'),
-      },
-    ],
-  },
-
   // 2. Healthcare Department
   {
     _id: '6650a12b3c4d5e6f7a8b9c12',
@@ -362,6 +265,11 @@ const dummyProjects = [
     ],
     photoUpdates: [
       {
+        caption: 'Completed 6-storey BIMS Super-Specialty Hospital Wing with solar rooftop & ambulance bay',
+        imageUrl: '/images/sites/health_hospital_wing.jpg',
+        uploadedAt: new Date('2026-06-10'),
+      },
+      {
         caption: 'Completed BIMS Super-Specialty Hospital Block in Belagavi',
         imageUrl: '/documents/govt_inspection_report_belagavi.svg',
         uploadedAt: new Date('2026-06-12'),
@@ -384,7 +292,7 @@ const dummyProjects = [
     allocatedBudget: 210000000,
     spentBudget: 172000000, // ₹ 17.20 Cr
     startDate: new Date('2025-09-01'),
-    expectedCompletionDate: new Date('2026-11-30'),
+    expectedCompletionDate: new Date('2027-01-31'),
     status: 'In Progress',
     overallProgress: 70,
     location: {
@@ -435,7 +343,13 @@ const dummyProjects = [
         fileUrl: '/documents/govt_sanction_order_karnataka.svg',
       },
     ],
-    photoUpdates: [],
+    photoUpdates: [
+      {
+        caption: 'Modernized Rural Primary Health Centre (PHC) & Maternal Welfare Clinic with solar power',
+        imageUrl: '/images/sites/family_welfare_phc.jpg',
+        uploadedAt: new Date('2026-11-20'),
+      },
+    ],
   },
 
   // 4. Education Department
@@ -453,7 +367,7 @@ const dummyProjects = [
     allocatedBudget: 310000000,
     spentBudget: 279000000, // ₹ 27.90 Cr
     startDate: new Date('2025-06-01'),
-    expectedCompletionDate: new Date('2026-09-30'),
+    expectedCompletionDate: new Date('2027-02-15'),
     status: 'In Progress',
     overallProgress: 90,
     location: {
@@ -504,7 +418,13 @@ const dummyProjects = [
         fileUrl: '/documents/govt_sanction_order_karnataka.svg',
       },
     ],
-    photoUpdates: [],
+    photoUpdates: [
+      {
+        caption: 'Smart Classroom Interactive Board & Digital STEM Robotics Lab — Belagavi Govt High School',
+        imageUrl: '/images/sites/education_smart_school.jpg',
+        uploadedAt: new Date('2026-11-25'),
+      },
+    ],
   },
 
   // 5. Water Resources Department (WRD)
@@ -522,7 +442,7 @@ const dummyProjects = [
     allocatedBudget: 750000000,
     spentBudget: 681000000, // ₹ 68.10 Cr
     startDate: new Date('2025-10-01'),
-    expectedCompletionDate: new Date('2026-11-15'),
+    expectedCompletionDate: new Date('2027-03-31'),
     status: 'In Progress',
     overallProgress: 68,
     location: {
@@ -575,6 +495,11 @@ const dummyProjects = [
     ],
     photoUpdates: [
       {
+        caption: 'Malaprabha Right Bank Canal concrete embankment & sluice gate modernization at Saundatti',
+        imageUrl: '/images/sites/water_canal_irrigation.jpg',
+        uploadedAt: new Date('2026-11-28'),
+      },
+      {
         caption: 'Inspection plate of canal retaining wall audit at Saundatti',
         imageUrl: '/documents/evidence_canal_leakage.svg',
         uploadedAt: new Date('2026-08-16'),
@@ -597,7 +522,7 @@ const dummyProjects = [
     allocatedBudget: 380000000,
     spentBudget: 336000000, // ₹ 33.60 Cr
     startDate: new Date('2025-08-15'),
-    expectedCompletionDate: new Date('2026-10-31'),
+    expectedCompletionDate: new Date('2027-02-28'),
     status: 'In Progress',
     overallProgress: 80,
     location: {
@@ -648,7 +573,13 @@ const dummyProjects = [
         fileUrl: '/documents/govt_sanction_order_karnataka.svg',
       },
     ],
-    photoUpdates: [],
+    photoUpdates: [
+      {
+        caption: 'Jal Jeevan Mission Overhead Water Tank & Rural Pipeline CC Road Works — Khanapur',
+        imageUrl: '/images/sites/rdpr_rural_jjm_road.jpg',
+        uploadedAt: new Date('2026-11-29'),
+      },
+    ],
   },
 
   // 7. Bengaluru PWD Project
@@ -695,7 +626,18 @@ const dummyProjects = [
         fileUrl: '/documents/govt_sanction_order_karnataka.svg',
       },
     ],
-    photoUpdates: [],
+    photoUpdates: [
+      {
+        caption: 'Bengaluru Peripheral Ring Road 8-Lane Flyover Pier & Paving Stage',
+        imageUrl: '/images/sites/pwd_highway_flyover.jpg',
+        uploadedAt: new Date('2026-11-22'),
+      },
+      {
+        caption: 'Integrated Green Bus Rapid Transit Lane & Signage Upgradation',
+        imageUrl: '/images/sites/pwd_brts_corridor.jpg',
+        uploadedAt: new Date('2026-12-01'),
+      },
+    ],
   },
 
   // 8. Hubballi-Dharwad BRTS
@@ -713,7 +655,7 @@ const dummyProjects = [
     allocatedBudget: 360000000,
     spentBudget: 306000000, // ₹ 30.60 Cr
     startDate: new Date('2025-05-01'),
-    expectedCompletionDate: new Date('2026-08-31'),
+    expectedCompletionDate: new Date('2027-01-31'),
     status: 'In Progress',
     overallProgress: 85,
     location: {
@@ -742,73 +684,21 @@ const dummyProjects = [
         fileUrl: '/documents/govt_sanction_order_karnataka.svg',
       },
     ],
-    photoUpdates: [],
+    photoUpdates: [
+      {
+        caption: 'Hubballi-Dharwad Smart BRTS Bus Shelter, Dedicated Lane & Skywalk Upgradation',
+        imageUrl: '/images/sites/pwd_brts_corridor.jpg',
+        uploadedAt: new Date('2026-11-27'),
+      },
+    ],
   },
 ];
 
 const dummyComplaints = [
   {
-    _id: '6650a12b3c4d5e6f7a8b9c20',
-    trackingId: 'MS-2026-BEL-01',
-    project: dummyProjects[0],
-    department: dummyDepartments[0],
-    citizenContact: {
-      name: 'Anand Kulkarni (Citizen Auditor)',
-      email: 'anand.belagavi@civicwatch.org',
-      phone: '+91 831 244 5566',
-      isAnonymous: false,
-    },
-    category: 'Substandard Material Used',
-    subject: 'Surface bitumen deficit and longitudinal cracks on Belagavi Khanapur Bypass Corridor',
-    description:
-      'Bituminous wearing course laid near KM 14.200 between Khanapur Road and Chennamma Circle developed severe 45mm cracks and aggregate raveling within 25 days of laying.',
-    locationGeo: {
-      state: 'Karnataka',
-      district: 'Belagavi',
-      latitude: 15.8497,
-      longitude: 74.4977,
-      landmark: 'Near Khanapur Road Bypass Overbridge, Belagavi',
-    },
-    evidence: [
-      {
-        fileUrl: '/documents/evidence_road_cracks_belagavi.svg',
-        fileType: 'image',
-        uploadedAt: new Date('2026-10-08'),
-      },
-      {
-        fileUrl: '/documents/govt_inspection_report_belagavi.svg',
-        fileType: 'document',
-        uploadedAt: new Date('2026-10-09'),
-      },
-    ],
-    status: 'Action Taken',
-    priority: 'High',
-    investigationReport: {
-      findings:
-        'Official inspection conducted on 08-Oct-2026 by Quality Control Cell, PWD Belagavi Division. Laboratory tests confirmed binder content deficit.',
-      actionTaken:
-        'Executive Engineer levied penalty of ₹ 3,75,000 on contractor and ordered re-laying of 1.8 KM stretch.',
-      reportDocumentUrl: '/documents/govt_inspection_report_belagavi.svg',
-      resolutionDate: new Date('2026-10-18'),
-    },
-    statusHistory: [
-      {
-        status: 'Submitted',
-        comment: 'Confidential grievance filed by Belagavi citizens.',
-        timestamp: new Date('2026-10-08T09:42:00Z'),
-      },
-      {
-        status: 'Action Taken',
-        comment: 'Official Government Audit Report published. Penalty levied and re-paving ordered.',
-        timestamp: new Date('2026-10-18T16:00:00Z'),
-      },
-    ],
-    createdAt: new Date('2026-10-08'),
-  },
-  {
     _id: '6650a12b3c4d5e6f7a8b9c21',
     trackingId: 'MS-2026-BEL-02',
-    project: dummyProjects[4],
+    project: dummyProjects[3],
     department: dummyDepartments[4],
     citizenContact: {
       name: 'Anonymous Farmer Collective',

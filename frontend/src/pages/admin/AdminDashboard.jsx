@@ -22,12 +22,15 @@ import {
   Trash2,
 } from 'lucide-react';
 import { complaintService } from '../../services/complaintService';
+import { fundService } from '../../services/fundService';
 import { syncService } from '../../services/syncService';
+import { detectProjectDiscrepancies } from '../../utils/discrepancyDetector';
 import { dummyComplaints } from '../../data/dummyData';
 import {
   AUTHORITY_DEPARTMENTS,
   JURISDICTION_HIERARCHY,
   resolveUserDepartmentId,
+  DEPT_SITE_PHOTOS,
 } from '../../data/authorityHierarchy';
 import Badge from '../../components/common/Badge';
 import GovDocPreviewModal from '../../components/common/GovDocPreviewModal';
@@ -38,6 +41,8 @@ const AdminDashboard = () => {
   const initialTab = searchParams.get('tab') === 'complaints' ? 'complaints' : 'projects';
   const [activeTab, setActiveTab] = useState(initialTab);
   const [complaints, setComplaints] = useState(dummyComplaints);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
 
   useEffect(() => {
     const urlTab = searchParams.get('tab');
@@ -65,7 +70,11 @@ const AdminDashboard = () => {
     contractor: '',
     sanctionOrder: '',
     budgetLakhs: '',
+    tenderLakhs: '',
     utilizedLakhs: '',
+    sanctionDate: '',
+    startDate: '',
+    expectedCompletionDate: '',
     status: 'In Progress',
   });
   const [editingItem, setEditingItem] = useState(null); // { listField, id, title, note }
@@ -76,8 +85,12 @@ const AdminDashboard = () => {
     title: '',
     description: '',
     sanctionedBudget: '',
+    tenderAmount: '',
     sanctionOrderNo: '',
     contractor: '',
+    sanctionDate: '2025-08-15',
+    startDate: '2025-09-01',
+    expectedCompletionDate: '2027-02-28',
     targetDistrictId: 'belagavi',
     targetTalukaId: '',
   });
@@ -116,6 +129,19 @@ const AdminDashboard = () => {
     };
   }, []);
 
+  useEffect(() => {
+    if (activeTab === 'audit_logs') {
+      setLoadingLogs(true);
+      fundService
+        .getAuditLogs(40)
+        .then((res) => {
+          if (Array.isArray(res.data)) setAuditLogs(res.data);
+        })
+        .catch(() => setAuditLogs([]))
+        .finally(() => setLoadingLogs(false));
+    }
+  }, [activeTab]);
+
   const isDepartmentOfficial = user?.role === 'official';
   const lockedUserDeptId = useMemo(() => resolveUserDepartmentId(user), [user]);
   const effectiveDeptId = isDepartmentOfficial
@@ -149,10 +175,10 @@ const AdminDashboard = () => {
   const currentLevel = isAllDistricts
     ? 'statewide'
     : selectedGP
-    ? 'gram_panchayat'
-    : selectedTaluk
-    ? 'taluka'
-    : 'district';
+      ? 'gram_panchayat'
+      : selectedTaluk
+        ? 'taluka'
+        : 'district';
 
   const projects = useMemo(() => {
     if (!selectedDept) return [];
@@ -186,13 +212,19 @@ const AdminDashboard = () => {
 
   const stats = useMemo(() => {
     const totalBudget = projects.reduce((acc, p) => acc + (p.budgetLakhs || 0), 0);
+    const totalTender = projects.reduce((acc, p) => acc + (p.tenderLakhs ?? p.budgetLakhs ?? 0), 0);
     const totalUtilized = projects.reduce((acc, p) => acc + (p.utilizedLakhs || 0), 0);
+    const totalRemaining = Math.max(0, totalBudget - totalUtilized);
     const totalGrievances = projects.reduce((acc, p) => acc + (p.grievancesCount || 0), 0);
-    const flaggedCount = projects.filter((p) => p.discrepancyFlag).length;
+    const flaggedCount = projects.filter(
+      (p) => p.discrepancyFlag || detectProjectDiscrepancies(p).length > 0
+    ).length;
     return {
       count: projects.length,
       totalBudget,
+      totalTender,
       totalUtilized,
+      totalRemaining,
       utilizationPct: totalBudget > 0 ? Math.round((totalUtilized / totalBudget) * 100) : 0,
       totalGrievances,
       flaggedCount,
@@ -221,7 +253,11 @@ const AdminDashboard = () => {
       contractor: project.contractor || '',
       sanctionOrder: project.sanctionOrder || '',
       budgetLakhs: project.budgetLakhs ?? '',
+      tenderLakhs: project.tenderLakhs ?? '',
       utilizedLakhs: project.utilizedLakhs ?? '',
+      sanctionDate: project.sanctionDate || '2025-08-15',
+      startDate: project.startDate || '2025-09-01',
+      expectedCompletionDate: project.expectedCompletionDate || '2027-02-28',
       status: project.status || 'In Progress',
     });
   };
@@ -233,6 +269,7 @@ const AdminDashboard = () => {
 
     if (type === 'edit_project') {
       const nextBudget = Number(modalInput.budgetLakhs);
+      const nextTender = Number(modalInput.tenderLakhs);
       const nextUtil = Number(modalInput.utilizedLakhs);
       const nextProg = Math.min(100, Math.max(0, Number(modalInput.progress)));
       syncService.updateProject(project.id, {
@@ -240,16 +277,22 @@ const AdminDashboard = () => {
         contractor: modalInput.contractor.trim() || project.contractor,
         sanctionOrder: modalInput.sanctionOrder.trim() || project.sanctionOrder,
         budgetLakhs: Number.isFinite(nextBudget) && nextBudget > 0 ? nextBudget : project.budgetLakhs,
+        tenderLakhs: Number.isFinite(nextTender) && nextTender > 0 ? nextTender : project.tenderLakhs,
         utilizedLakhs: Number.isFinite(nextUtil) && nextUtil >= 0 ? nextUtil : project.utilizedLakhs,
         progress: Number.isFinite(nextProg) ? nextProg : project.progress,
+        sanctionDate: modalInput.sanctionDate || project.sanctionDate,
+        startDate: modalInput.startDate || project.startDate,
+        expectedCompletionDate: modalInput.expectedCompletionDate || project.expectedCompletionDate,
         status: modalInput.status || project.status,
         auditNotes: modalInput.note || project.auditNotes,
       });
     } else if (type === 'progress') {
       const nextProg = Math.min(100, Math.max(0, Number(modalInput.progress)));
+      const nextStatus = nextProg === 100 ? 'Completed' : modalInput.status || 'In Progress';
       syncService.updateProject(project.id, {
         progress: nextProg,
-        status: nextProg === 100 ? 'Completed' : 'In Progress',
+        status: nextStatus,
+        expectedCompletionDate: modalInput.expectedCompletionDate || project.expectedCompletionDate,
         auditNotes: modalInput.note || project.auditNotes,
       });
     } else if (type === 'material_bill') {
@@ -279,7 +322,7 @@ const AdminDashboard = () => {
       syncService.addSitePhoto(project.id, {
         caption: modalInput.photoCaption || 'Work-done geotagged site photo',
         gps: modalInput.gps || '15.8497° N, 74.4977° E',
-        url: modalInput.photoUrl || 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=800&q=80',
+        url: modalInput.photoUrl || DEPT_SITE_PHOTOS[project.department] || '/images/sites/pwd_highway_flyover.jpg',
       });
     } else if (type === 'audit') {
       syncService.updateProject(project.id, {
@@ -301,7 +344,8 @@ const AdminDashboard = () => {
     try {
       await complaintService.updateStatus(selectedComplaint._id, {
         status: statusUpdate.status,
-        note: statusUpdate.actionTaken,
+        comment: statusUpdate.actionTaken,
+        investigationFindings: statusUpdate.actionTaken,
         actionTaken: statusUpdate.actionTaken,
       });
     } catch {
@@ -318,12 +362,12 @@ const AdminDashboard = () => {
       prev.map((c) =>
         c._id === selectedComplaint._id
           ? {
-              ...c,
-              status: statusUpdate.status,
-              actionTaken: statusUpdate.actionTaken,
-              rectificationPhoto: statusUpdate.rectificationPhoto || 'rectification-work-done.jpg',
-              clearanceCertificate: statusUpdate.clearanceCertificate || 'Verified Clearance Certificate',
-            }
+            ...c,
+            status: statusUpdate.status,
+            actionTaken: statusUpdate.actionTaken,
+            rectificationPhoto: statusUpdate.rectificationPhoto || 'rectification-work-done.jpg',
+            clearanceCertificate: statusUpdate.clearanceCertificate || 'Verified Clearance Certificate',
+          }
           : c
       )
     );
@@ -448,11 +492,19 @@ const AdminDashboard = () => {
               padding: '1rem',
             }}
           >
-            <div className="card" style={{ maxWidth: '460px', width: '100%', padding: '1.5rem', backgroundColor: '#ffffff' }}>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f294a', marginBottom: '0.75rem' }}>
-                Update Complaint: {selectedComplaint.trackingId}
-              </h3>
-              <form onSubmit={handleUpdateComplaintStatus} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <div className="card" style={{ maxWidth: '520px', width: '100%', padding: '1.65rem', backgroundColor: '#ffffff', boxShadow: '0 20px 50px rgba(15, 23, 42, 0.28)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.75rem', marginBottom: '1rem' }}>
+                <div>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0284c7', textTransform: 'uppercase' }}>Complaint Action &amp; Resolution</div>
+                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f294a', margin: 0 }}>
+                    Update Complaint: {selectedComplaint.trackingId}
+                  </h3>
+                </div>
+                <button type="button" onClick={() => setSelectedComplaint(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+                  <X size={18} color="#64748b" />
+                </button>
+              </div>
+              <form onSubmit={handleUpdateComplaintStatus} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
                 <div>
                   <label className="form-label">New Status</label>
                   <select
@@ -463,45 +515,49 @@ const AdminDashboard = () => {
                     <option value="Under Review">Under Review</option>
                     <option value="Site Inspection Scheduled">Site Inspection Scheduled</option>
                     <option value="Under Investigation">Under Investigation</option>
+                    <option value="Action Taken">Action Taken</option>
                     <option value="Resolved">Resolved</option>
                     <option value="Rejected">Rejected</option>
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Action Taken / Remarks</label>
+                  <label className="form-label">Action Taken / Official Inspection Remarks</label>
                   <textarea
-                    rows="2"
+                    rows="3"
                     className="form-textarea"
+                    placeholder="Enter field inspection findings, penalty levied, or rectification action taken..."
                     value={statusUpdate.actionTaken}
                     onChange={(e) => setStatusUpdate({ ...statusUpdate, actionTaken: e.target.value })}
                   />
                 </div>
-                <div>
-                  <label className="form-label">Attach Work Done / Rectification Photo</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g., rectification-site-photo.jpg"
-                    value={statusUpdate.rectificationPhoto}
-                    onChange={(e) => setStatusUpdate({ ...statusUpdate, rectificationPhoto: e.target.value })}
-                  />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                  <div>
+                    <label className="form-label">Work Done / Rectification Photo</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="rectification-site-photo.jpg"
+                      value={statusUpdate.rectificationPhoto}
+                      onChange={(e) => setStatusUpdate({ ...statusUpdate, rectificationPhoto: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Clearance Certificate Ref.</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Clearance-Cert-2026-09.pdf"
+                      value={statusUpdate.clearanceCertificate}
+                      onChange={(e) => setStatusUpdate({ ...statusUpdate, clearanceCertificate: e.target.value })}
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="form-label">Attach Verified Clearance Certificate</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g., Clearance-Cert-2026-09.pdf"
-                    value={statusUpdate.clearanceCertificate}
-                    onChange={(e) => setStatusUpdate({ ...statusUpdate, clearanceCertificate: e.target.value })}
-                  />
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
                   <button type="button" className="btn btn-outline" onClick={() => setSelectedComplaint(null)}>
                     Cancel
                   </button>
                   <button type="submit" className="btn btn-primary">
-                    Update Complaint
+                    Save &amp; Update Complaint
                   </button>
                 </div>
               </form>
@@ -656,217 +712,270 @@ const AdminDashboard = () => {
             </span>
           </div>
           <h1 style={{ fontSize: '1.45rem', fontWeight: 800, margin: 0 }}>
-            Authority Supervision &amp; Audit Workspace
+            {activeTab === 'complaints'
+              ? `${selectedDept.shortName} — Received Citizen Complaints`
+              : 'Authority Supervision & Audit Workspace'}
           </h1>
         </div>
 
-        {!isDepartmentOfficial && (
-          <button
-            onClick={() =>
-              updateAuthorityWorkspace({ departmentId: '', districtId: 'ALL', talukaId: '', gramPanchayatId: '' })
-            }
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {activeTab === 'complaints' && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('projects');
+                setSearchParams({});
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                backgroundColor: 'rgba(255,255,255,0.16)',
+                color: '#ffffff',
+                border: '1px solid rgba(255,255,255,0.3)',
+                borderRadius: '0.5rem',
+                padding: '0.5rem 0.9rem',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <ArrowLeft size={14} /> Back to {selectedDept.shortName} Projects
+            </button>
+          )}
+          {!isDepartmentOfficial && (
+            <button
+              onClick={() =>
+                updateAuthorityWorkspace({ departmentId: '', districtId: 'ALL', talukaId: '', gramPanchayatId: '' })
+              }
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                backgroundColor: 'rgba(255,255,255,0.12)',
+                color: '#ffffff',
+                border: '1px solid rgba(255,255,255,0.25)',
+                borderRadius: '0.5rem',
+                padding: '0.5rem 0.9rem',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <RefreshCw size={14} /> Change Department
+            </button>
+          )}
+        </div>
+      </div>
+
+      {activeTab !== 'complaints' && (
+        <>
+          {/* Step-by-Step Cascading Jurisdiction Filter */}
+          <div
+            className="card"
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              backgroundColor: 'rgba(255,255,255,0.12)',
-              color: '#ffffff',
-              border: '1px solid rgba(255,255,255,0.25)',
-              borderRadius: '0.5rem',
-              padding: '0.5rem 0.9rem',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              cursor: 'pointer',
+              padding: '1.15rem 1.35rem',
+              marginBottom: '1.5rem',
+              backgroundColor: '#ffffff',
+              border: '1px solid #e2e8f0',
             }}
           >
-            <RefreshCw size={14} /> Change Department
-          </button>
-        )}
-      </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', fontWeight: 700, color: '#0f294a' }}>
+                <Layers size={16} color="#0284c7" />
+                {selectedDept.shortName.toUpperCase()} JURISDICTION FILTER (ALL DISTRICTS &rarr; DISTRICT &rarr; TALUKA &rarr; GRAM PANCHAYAT)
+              </div>
+              <input
+                type="text"
+                className="form-control"
+                placeholder={`Search ${selectedDept.shortName} projects, districts, sanction no...`}
+                value={projectSearch}
+                onChange={(e) => setProjectSearch(e.target.value)}
+                style={{ maxWidth: '300px', padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
+              />
+            </div>
 
-      {/* Step-by-Step Cascading Jurisdiction Filter */}
-      <div
-        className="card"
-        style={{
-          padding: '1.15rem 1.35rem',
-          marginBottom: '1.5rem',
-          backgroundColor: '#ffffff',
-          border: '1px solid #e2e8f0',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', fontWeight: 700, color: '#0f294a' }}>
-            <Layers size={16} color="#0284c7" />
-            {selectedDept.shortName.toUpperCase()} JURISDICTION FILTER (ALL DISTRICTS &rarr; DISTRICT &rarr; TALUKA &rarr; GRAM PANCHAYAT)
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem' }}>
+              {/* 1. District */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', marginBottom: '0.3rem' }}>
+                  1. District Scope
+                </label>
+                <select
+                  className="form-select"
+                  value={effectiveDistrictId}
+                  onChange={(e) =>
+                    updateAuthorityWorkspace({
+                      districtId: e.target.value,
+                      talukaId: '',
+                      gramPanchayatId: '',
+                    })
+                  }
+                >
+                  <option value="ALL">All 31 Districts (Entire State)</option>
+                  {JURISDICTION_HIERARCHY.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 2. Taluka */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', marginBottom: '0.3rem' }}>
+                  2. Taluka (Drill Down)
+                </label>
+                <select
+                  className="form-select"
+                  disabled={isAllDistricts}
+                  value={authorityWorkspace.talukaId}
+                  onChange={(e) =>
+                    updateAuthorityWorkspace({
+                      talukaId: e.target.value,
+                      gramPanchayatId: '',
+                    })
+                  }
+                >
+                  <option value="">
+                    {isAllDistricts ? 'Select a District to filter Talukas' : 'All Talukas (District Major View)'}
+                  </option>
+                  {selectedDistrict?.taluks.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 3. Gram Panchayat */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', marginBottom: '0.3rem' }}>
+                  3. Gram Panchayat (Local / Micro)
+                </label>
+                <select
+                  className="form-select"
+                  disabled={!selectedTaluk}
+                  value={authorityWorkspace.gramPanchayatId}
+                  onChange={(e) =>
+                    updateAuthorityWorkspace({
+                      gramPanchayatId: e.target.value,
+                    })
+                  }
+                >
+                  <option value="">
+                    {selectedTaluk ? `All Gram Panchayats in ${selectedTaluk.name}` : 'Select a Taluka first'}
+                  </option>
+                  {selectedTaluk?.gramPanchayats.map((gp) => (
+                    <option key={gp.id} value={gp.id}>
+                      {gp.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
           </div>
-          <input
-            type="text"
-            className="form-control"
-            placeholder={`Search ${selectedDept.shortName} projects, districts, sanction no...`}
-            value={projectSearch}
-            onChange={(e) => setProjectSearch(e.target.value)}
-            style={{ maxWidth: '300px', padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
-          />
-        </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem' }}>
-          {/* 1. District */}
-          <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', marginBottom: '0.3rem' }}>
-              1. District Scope
-            </label>
-            <select
-              className="form-select"
-              value={effectiveDistrictId}
-              onChange={(e) =>
-                updateAuthorityWorkspace({
-                  districtId: e.target.value,
-                  talukaId: '',
-                  gramPanchayatId: '',
-                })
-              }
+          {/* Dynamic Level-Based Stats */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+            <div className="card" style={{ padding: '1rem 1.25rem' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>
+                Active {selectedDept.shortName} Works ({currentLevel === 'statewide' ? 'All 31 Districts' : currentLevel === 'district' ? 'District' : 'Local/Micro'})
+              </div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0f294a', marginTop: '0.2rem' }}>{stats.count}</div>
+            </div>
+            <div className="card" style={{ padding: '1rem 1.25rem' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Allocated / Tender Value</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0284c7', marginTop: '0.2rem' }}>{formatBudget(stats.totalBudget)}</div>
+              <div style={{ fontSize: '0.72rem', color: '#6d28d9', fontWeight: 600 }}>Tender: {formatBudget(stats.totalTender)}</div>
+            </div>
+            <div className="card" style={{ padding: '1rem 1.25rem' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Expenditure / Balance</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#15803d', marginTop: '0.2rem' }}>
+                {stats.utilizationPct}% <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>({formatBudget(stats.totalUtilized)})</span>
+              </div>
+              <div style={{ fontSize: '0.72rem', color: '#b45309', fontWeight: 600 }}>Remaining: {formatBudget(stats.totalRemaining)}</div>
+            </div>
+            <div className="card" style={{ padding: '1rem 1.25rem' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Complaints / Flagged</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 800, color: stats.flaggedCount > 0 ? '#dc2626' : '#0f294a', marginTop: '0.2rem' }}>
+                {stats.totalGrievances} <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#dc2626' }}>({stats.flaggedCount} flagged)</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Navigation Tabs */}
+          <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '2px solid #e2e8f0', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
+            <button
+              onClick={() => setActiveTab('projects')}
+              style={{
+                padding: '0.7rem 1.2rem',
+                border: 'none',
+                background: 'none',
+                fontWeight: 700,
+                fontSize: '0.9rem',
+                color: activeTab === 'projects' ? '#0284c7' : '#64748b',
+                borderBottom: activeTab === 'projects' ? '2px solid #0284c7' : '2px solid transparent',
+                marginBottom: '-2px',
+                cursor: 'pointer',
+              }}
             >
-              <option value="ALL">All 31 Districts (Entire State)</option>
-              {JURISDICTION_HIERARCHY.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* 2. Taluka */}
-          <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', marginBottom: '0.3rem' }}>
-              2. Taluka (Drill Down)
-            </label>
-            <select
-              className="form-select"
-              disabled={isAllDistricts}
-              value={authorityWorkspace.talukaId}
-              onChange={(e) =>
-                updateAuthorityWorkspace({
-                  talukaId: e.target.value,
-                  gramPanchayatId: '',
-                })
-              }
+              {selectedDept.shortName} Projects ({projects.length})
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('complaints');
+                setSearchParams({ tab: 'complaints' });
+              }}
+              style={{
+                padding: '0.7rem 1.2rem',
+                border: 'none',
+                background: 'none',
+                fontWeight: 700,
+                fontSize: '0.9rem',
+                color: activeTab === 'complaints' ? '#0284c7' : '#64748b',
+                borderBottom: activeTab === 'complaints' ? '2px solid #0284c7' : '2px solid transparent',
+                marginBottom: '-2px',
+                cursor: 'pointer',
+              }}
             >
-              <option value="">
-                {isAllDistricts ? 'Select a District to filter Talukas' : 'All Talukas (District Major View)'}
-              </option>
-              {selectedDistrict?.taluks.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* 3. Gram Panchayat */}
-          <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', marginBottom: '0.3rem' }}>
-              3. Gram Panchayat (Local / Micro)
-            </label>
-            <select
-              className="form-select"
-              disabled={!selectedTaluk}
-              value={authorityWorkspace.gramPanchayatId}
-              onChange={(e) =>
-                updateAuthorityWorkspace({
-                  gramPanchayatId: e.target.value,
-                })
-              }
+              Received Citizen Complaints ({deptComplaints.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('create')}
+              style={{
+                padding: '0.7rem 1.2rem',
+                border: 'none',
+                background: 'none',
+                fontWeight: 700,
+                fontSize: '0.9rem',
+                color: activeTab === 'create' ? '#0284c7' : '#64748b',
+                borderBottom: activeTab === 'create' ? '2px solid #0284c7' : '2px solid transparent',
+                marginBottom: '-2px',
+                cursor: 'pointer',
+              }}
             >
-              <option value="">
-                {selectedTaluk ? `All Gram Panchayats in ${selectedTaluk.name}` : 'Select a Taluka first'}
-              </option>
-              {selectedTaluk?.gramPanchayats.map((gp) => (
-                <option key={gp.id} value={gp.id}>
-                  {gp.name}
-                </option>
-              ))}
-            </select>
+              + Add / Sanction {selectedDept.shortName} Work
+            </button>
+            <button
+              onClick={() => setActiveTab('audit_logs')}
+              style={{
+                padding: '0.7rem 1.2rem',
+                border: 'none',
+                background: 'none',
+                fontWeight: 700,
+                fontSize: '0.9rem',
+                color: activeTab === 'audit_logs' ? '#0284c7' : '#64748b',
+                borderBottom: activeTab === 'audit_logs' ? '2px solid #0284c7' : '2px solid transparent',
+                marginBottom: '-2px',
+                cursor: 'pointer',
+              }}
+            >
+              Security &amp; Audit Trail
+            </button>
           </div>
-        </div>
-      </div>
-
-      {/* Dynamic Level-Based Stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-        <div className="card" style={{ padding: '1rem 1.25rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>
-            Active {selectedDept.shortName} Works ({currentLevel === 'statewide' ? 'All 31 Districts' : currentLevel === 'district' ? 'District' : 'Local/Micro'})
-          </div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f294a', marginTop: '0.2rem' }}>{stats.count}</div>
-        </div>
-        <div className="card" style={{ padding: '1rem 1.25rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Sanctioned Budget</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0284c7', marginTop: '0.2rem' }}>{formatBudget(stats.totalBudget)}</div>
-        </div>
-        <div className="card" style={{ padding: '1rem 1.25rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Fund Utilization</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#15803d', marginTop: '0.2rem' }}>
-            {stats.utilizationPct}% <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>({formatBudget(stats.totalUtilized)})</span>
-          </div>
-        </div>
-        <div className="card" style={{ padding: '1rem 1.25rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Complaints / Flagged</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: stats.flaggedCount > 0 ? '#dc2626' : '#0f294a', marginTop: '0.2rem' }}>
-            {stats.totalGrievances} <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#dc2626' }}>({stats.flaggedCount} flagged)</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Navigation Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '2px solid #e2e8f0', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
-        <button
-          onClick={() => setActiveTab('projects')}
-          style={{
-            padding: '0.7rem 1.2rem',
-            border: 'none',
-            background: 'none',
-            fontWeight: 700,
-            fontSize: '0.9rem',
-            color: activeTab === 'projects' ? '#0284c7' : '#64748b',
-            borderBottom: activeTab === 'projects' ? '2px solid #0284c7' : '2px solid transparent',
-            marginBottom: '-2px',
-            cursor: 'pointer',
-          }}
-        >
-          {selectedDept.shortName} Projects ({projects.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('complaints')}
-          style={{
-            padding: '0.7rem 1.2rem',
-            border: 'none',
-            background: 'none',
-            fontWeight: 700,
-            fontSize: '0.9rem',
-            color: activeTab === 'complaints' ? '#0284c7' : '#64748b',
-            borderBottom: activeTab === 'complaints' ? '2px solid #0284c7' : '2px solid transparent',
-            marginBottom: '-2px',
-            cursor: 'pointer',
-          }}
-        >
-          Received Citizen Complaints ({deptComplaints.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('create')}
-          style={{
-            padding: '0.7rem 1.2rem',
-            border: 'none',
-            background: 'none',
-            fontWeight: 700,
-            fontSize: '0.9rem',
-            color: activeTab === 'create' ? '#0284c7' : '#64748b',
-            borderBottom: activeTab === 'create' ? '2px solid #0284c7' : '2px solid transparent',
-            marginBottom: '-2px',
-            cursor: 'pointer',
-          }}
-        >
-          + Add / Sanction {selectedDept.shortName} Work
-        </button>
-      </div>
+        </>
+      )}
 
       {/* TAB 1: LEVEL-BASED PROJECTS */}
       {activeTab === 'projects' && (
@@ -886,10 +995,10 @@ const AdminDashboard = () => {
                 {currentLevel === 'statewide'
                   ? `${selectedDept.shortName.toUpperCase()} — ALL 31 DISTRICTS (STATEWIDE WORKS)`
                   : currentLevel === 'district'
-                  ? `${selectedDistrict?.name?.toUpperCase()} DISTRICT — MAJOR INFRASTRUCTURE`
-                  : currentLevel === 'taluka'
-                  ? `TALUKA LEVEL (${selectedTaluk?.name?.toUpperCase()}) — LOCAL WORKS`
-                  : `GRAM PANCHAYAT (${selectedGP?.name?.toUpperCase()}) — MICRO WORKS`}
+                    ? `${selectedDistrict?.name?.toUpperCase()} DISTRICT — MAJOR INFRASTRUCTURE`
+                    : currentLevel === 'taluka'
+                      ? `TALUKA LEVEL (${selectedTaluk?.name?.toUpperCase()}) — LOCAL WORKS`
+                      : `GRAM PANCHAYAT (${selectedGP?.name?.toUpperCase()}) — MICRO WORKS`}
               </span>
             </div>
           </div>
@@ -918,39 +1027,58 @@ const AdminDashboard = () => {
                       Photos: {p.photos?.length || 0} • Docs &amp; Bills: {(p.certificates?.length || 0) + (p.materialBills?.length || 0) + (p.verifiedBills?.length || 0)}
                     </div>
 
-                    {/* Budget & Utilization */}
+                    {/* Budget, Tender, Expenditure, Balance & Progress */}
                     <div style={{ backgroundColor: '#f8fafc', padding: '0.75rem', borderRadius: '0.5rem', marginBottom: '0.85rem', border: '1px solid #e2e8f0' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '0.35rem' }}>
-                        <span style={{ color: '#475569' }}>Budget: <strong>{formatBudget(p.budgetLakhs)}</strong></span>
-                        <span style={{ color: '#15803d', fontWeight: 700 }}>Utilized: {formatBudget(p.utilizedLakhs)} ({utilPct}%)</span>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.25rem 0.6rem', fontSize: '0.78rem', marginBottom: '0.4rem' }}>
+                        <span style={{ color: '#475569' }}>Allocated: <strong>{formatBudget(p.budgetLakhs)}</strong></span>
+                        <span style={{ color: '#6d28d9', textAlign: 'right' }}>Tender: <strong>{formatBudget(p.tenderLakhs ?? p.budgetLakhs)}</strong></span>
+                        <span style={{ color: '#15803d', fontWeight: 700 }}>Spent: {formatBudget(p.utilizedLakhs)} ({utilPct}%)</span>
+                        <span style={{ color: '#b45309', fontWeight: 700, textAlign: 'right' }}>Balance: {formatBudget(p.remainingLakhs ?? Math.max(0, (p.budgetLakhs || 0) - (p.utilizedLakhs || 0)))}</span>
                       </div>
-                      <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '9999px', overflow: 'hidden', marginBottom: '0.5rem' }}>
-                        <div style={{ width: `${utilPct}%`, height: '100%', backgroundColor: '#0284c7' }} />
+                      <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '9999px', overflow: 'hidden', marginBottom: '0.45rem' }}>
+                        <div style={{ width: `${utilPct}%`, height: '100%', backgroundColor: p.status === 'Delayed' ? '#dc2626' : '#0284c7' }} />
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#64748b' }}>
-                        <span>Physical Progress: <strong>{p.progress}%</strong></span>
-                        <span>Last Inspected: {p.lastInspection}</span>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: '#64748b', flexWrap: 'wrap', gap: '0.25rem' }}>
+                        <span>Progress: <strong>{p.progress}%</strong></span>
+                        <span>Approved: {p.sanctionDate || '2025-08-15'}</span>
+                        <span>Start: {p.startDate || '2025-09-01'}</span>
+                        <span>Target: <strong>{p.expectedCompletionDate || '2027-02-28'}</strong></span>
                       </div>
                     </div>
 
-                    {p.discrepancyFlag && (
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.4rem',
-                          backgroundColor: '#fef2f2',
-                          color: '#b91c1c',
-                          padding: '0.45rem 0.65rem',
-                          borderRadius: '0.4rem',
-                          fontSize: '0.76rem',
-                          fontWeight: 600,
-                          marginBottom: '0.75rem',
-                        }}
-                      >
-                        <AlertTriangle size={14} /> Discrepancy Flagged: {p.auditNotes}
-                      </div>
-                    )}
+                    {(() => {
+                      const autoAlerts = detectProjectDiscrepancies(p);
+                      if (!p.discrepancyFlag && autoAlerts.length === 0) return null;
+                      return (
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.25rem',
+                            backgroundColor: '#fef2f2',
+                            color: '#b91c1c',
+                            padding: '0.45rem 0.65rem',
+                            borderRadius: '0.4rem',
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
+                            marginBottom: '0.75rem',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                            <AlertTriangle size={14} /> Discrepancy Alert ({autoAlerts.length || 1}):
+                          </div>
+                          {autoAlerts.length > 0 ? (
+                            autoAlerts.slice(0, 2).map((a, idx) => (
+                              <div key={idx} style={{ fontWeight: 500 }}>
+                                &bull; {a.title}: {a.detail}
+                              </div>
+                            ))
+                          ) : (
+                            <div>{p.auditNotes}</div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Full Authority Upload, Update & Delete Actions */}
@@ -1001,12 +1129,60 @@ const AdminDashboard = () => {
       {/* TAB 2: RECEIVED CITIZEN COMPLAINTS */}
       {activeTab === 'complaints' && renderReceivedComplaintsList()}
 
+      {/* TAB 4: SECURITY & AUDIT TRAIL */}
+      {activeTab === 'audit_logs' && (
+        <div className="card" style={{ padding: '1.5rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f294a', margin: 0 }}>
+                Centralized Security &amp; Administrative Audit Log (RBAC Protected)
+              </h3>
+              <p style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '0.2rem' }}>
+                Immutable MongoDB trail of project updates, document uploads, and complaint resolutions performed by authorized users.
+              </p>
+            </div>
+            <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#0369a1', backgroundColor: '#e0f2fe', padding: '0.25rem 0.65rem', borderRadius: '9999px' }}>
+              {auditLogs.length} Logged Event(s)
+            </span>
+          </div>
+
+          {loadingLogs ? (
+            <div style={{ color: '#64748b', fontSize: '0.88rem' }}>Loading audit trail...</div>
+          ) : auditLogs.length === 0 ? (
+            <div style={{ color: '#64748b', fontSize: '0.88rem' }}>No audit log records found yet.</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+              {auditLogs.map((log) => (
+                <div key={log._id} style={{ padding: '0.75rem 0.9rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.82rem' }}>
+                  <div>
+                    <span style={{ fontWeight: 800, color: '#0f294a' }}>{log.action}</span>{' '}
+                    <span style={{ color: '#475569' }}>({log.entityType})</span>
+                    <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.15rem' }}>
+                      Performed by: <strong>{log.performedBy?.name || 'Citizen / Portal User'}</strong>
+                      {log.performedBy?.kgid ? ` (${log.performedBy.kgid})` : ''} &bull; Role: {log.performedBy?.role || 'public'}
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: '#64748b', textAlign: 'right' }}>
+                    {new Date(log.timestamp || log.createdAt).toLocaleString()}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* TAB 3: ADD / SANCTION DEPARTMENT WORK */}
       {activeTab === 'create' && (
-        <div className="card" style={{ maxWidth: '680px', padding: '1.75rem' }}>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f294a', marginBottom: '1rem' }}>
-            Add New {selectedDept.name} Project
-          </h3>
+        <div className="card" style={{ maxWidth: '860px', padding: '1.75rem', borderTop: '4px solid #0284c7' }}>
+          <div style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '0.85rem', marginBottom: '1.25rem' }}>
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0284c7', textTransform: 'uppercase' }}>
+              Administrative Sanction &amp; Work Publication
+            </span>
+            <h3 style={{ fontSize: '1.22rem', fontWeight: 800, color: '#0f294a', margin: '0.15rem 0 0' }}>
+              Add New {selectedDept.name} Project
+            </h3>
+          </div>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -1026,6 +1202,10 @@ const AdminDashboard = () => {
                 level: selectedGP ? 'gram_panchayat' : chosenTalukId ? 'taluka' : 'district',
                 scale: selectedGP || chosenTalukId ? 'Local / Micro Work' : 'Major Infrastructure',
                 budgetLakhs: Number(newProject.sanctionedBudget) || 25,
+                tenderLakhs: Number(newProject.tenderAmount) || Number(newProject.sanctionedBudget) || 25,
+                sanctionDate: newProject.sanctionDate || '2025-08-15',
+                startDate: newProject.startDate || '2025-09-01',
+                expectedCompletionDate: newProject.expectedCompletionDate || '2027-02-28',
                 sanctionOrder: newProject.sanctionOrderNo,
                 contractor: newProject.contractor,
               });
@@ -1033,8 +1213,12 @@ const AdminDashboard = () => {
                 title: '',
                 description: '',
                 sanctionedBudget: '',
+                tenderAmount: '',
                 sanctionOrderNo: '',
                 contractor: '',
+                sanctionDate: '2025-08-15',
+                startDate: '2025-09-01',
+                expectedCompletionDate: '2027-02-28',
                 targetDistrictId: chosenDistrictId,
                 targetTalukaId: '',
               });
@@ -1095,6 +1279,19 @@ const AdminDashboard = () => {
                 />
               </div>
               <div>
+                <label className="form-label">Tender / Contract Amount (₹ Lakhs)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  className="form-input"
+                  placeholder="42.5"
+                  value={newProject.tenderAmount}
+                  onChange={(e) => setNewProject({ ...newProject, tenderAmount: e.target.value })}
+                />
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div>
                 <label className="form-label">Sanction Order No.</label>
                 <input
                   type="text"
@@ -1103,6 +1300,35 @@ const AdminDashboard = () => {
                   placeholder="GO/PWD/2026-102"
                   value={newProject.sanctionOrderNo}
                   onChange={(e) => setNewProject({ ...newProject, sanctionOrderNo: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="form-label">Approval / Sanction Date</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={newProject.sanctionDate}
+                  onChange={(e) => setNewProject({ ...newProject, sanctionDate: e.target.value })}
+                />
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div>
+                <label className="form-label">Project Start Date</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={newProject.startDate}
+                  onChange={(e) => setNewProject({ ...newProject, startDate: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="form-label">Target Completion Date (Min 1 Yr)</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={newProject.expectedCompletionDate}
+                  onChange={(e) => setNewProject({ ...newProject, expectedCompletionDate: e.target.value })}
                 />
               </div>
             </div>
@@ -1144,18 +1370,18 @@ const AdminDashboard = () => {
                 {actionModal.type === 'edit_project'
                   ? 'Update Project Information'
                   : actionModal.type === 'manage_evidence'
-                  ? 'Manage Documents, Bills & Photo Evidence'
-                  : actionModal.type === 'progress'
-                  ? 'Update Physical Progress'
-                  : actionModal.type === 'material_bill'
-                  ? 'Upload Material & Requirement Bill'
-                  : actionModal.type === 'verified_bill'
-                  ? 'Upload Verified Financial Bill'
-                  : actionModal.type === 'certificate'
-                  ? 'Upload Official Document / Certificate'
-                  : actionModal.type === 'photo'
-                  ? 'Upload Work-Done & Geotagged Photo'
-                  : 'Inspection & Audit Log'}
+                    ? 'Manage Documents, Bills & Photo Evidence'
+                    : actionModal.type === 'progress'
+                      ? 'Update Physical Progress'
+                      : actionModal.type === 'material_bill'
+                        ? 'Upload Material & Requirement Bill'
+                        : actionModal.type === 'verified_bill'
+                          ? 'Upload Verified Financial Bill'
+                          : actionModal.type === 'certificate'
+                            ? 'Upload Official Document / Certificate'
+                            : actionModal.type === 'photo'
+                              ? 'Upload Work-Done & Geotagged Photo'
+                              : 'Inspection & Audit Log'}
               </h3>
               <button onClick={() => setActionModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
                 <X size={18} color="#64748b" />
@@ -1303,66 +1529,133 @@ const AdminDashboard = () => {
                 </div>
               </div>
             ) : (
-            <form onSubmit={handleSaveActionModal} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-              {actionModal.type === 'edit_project' && (
-                <>
-                  <div>
-                    <label className="form-label">Project / Work Title</label>
-                    <input
-                      type="text"
-                      required
-                      className="form-input"
-                      value={modalInput.title}
-                      onChange={(e) => setModalInput({ ...modalInput, title: e.target.value })}
-                    />
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <form onSubmit={handleSaveActionModal} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                {actionModal.type === 'edit_project' && (
+                  <>
                     <div>
-                      <label className="form-label">Contractor</label>
+                      <label className="form-label">Project / Work Title</label>
                       <input
                         type="text"
                         required
                         className="form-input"
-                        value={modalInput.contractor}
-                        onChange={(e) => setModalInput({ ...modalInput, contractor: e.target.value })}
+                        value={modalInput.title}
+                        onChange={(e) => setModalInput({ ...modalInput, title: e.target.value })}
                       />
                     </div>
-                    <div>
-                      <label className="form-label">Sanction Order No.</label>
-                      <input
-                        type="text"
-                        required
-                        className="form-input"
-                        value={modalInput.sanctionOrder}
-                        onChange={(e) => setModalInput({ ...modalInput, sanctionOrder: e.target.value })}
-                      />
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                      <div>
+                        <label className="form-label">Contractor</label>
+                        <input
+                          type="text"
+                          required
+                          className="form-input"
+                          value={modalInput.contractor}
+                          onChange={(e) => setModalInput({ ...modalInput, contractor: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <label className="form-label">Sanction Order No.</label>
+                        <input
+                          type="text"
+                          required
+                          className="form-input"
+                          value={modalInput.sanctionOrder}
+                          onChange={(e) => setModalInput({ ...modalInput, sanctionOrder: e.target.value })}
+                        />
+                      </div>
                     </div>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                    <div>
-                      <label className="form-label">Budget (₹ Lakhs)</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        className="form-input"
-                        value={modalInput.budgetLakhs}
-                        onChange={(e) => setModalInput({ ...modalInput, budgetLakhs: e.target.value })}
-                      />
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.65rem' }}>
+                      <div>
+                        <label className="form-label">Budget (₹ Lakhs)</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          className="form-input"
+                          value={modalInput.budgetLakhs}
+                          onChange={(e) => setModalInput({ ...modalInput, budgetLakhs: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <label className="form-label">Tender (₹ Lakhs)</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          className="form-input"
+                          value={modalInput.tenderLakhs}
+                          onChange={(e) => setModalInput({ ...modalInput, tenderLakhs: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <label className="form-label">Utilized (₹ Lakhs)</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          className="form-input"
+                          value={modalInput.utilizedLakhs}
+                          onChange={(e) => setModalInput({ ...modalInput, utilizedLakhs: e.target.value })}
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label className="form-label">Utilized (₹ Lakhs)</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        className="form-input"
-                        value={modalInput.utilizedLakhs}
-                        onChange={(e) => setModalInput({ ...modalInput, utilizedLakhs: e.target.value })}
-                      />
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+                      <div>
+                        <label className="form-label">Progress (%)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          className="form-input"
+                          value={modalInput.progress}
+                          onChange={(e) => setModalInput({ ...modalInput, progress: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <label className="form-label">Status</label>
+                        <select
+                          className="form-select"
+                          value={modalInput.status}
+                          onChange={(e) => setModalInput({ ...modalInput, status: e.target.value })}
+                        >
+                          <option value="In Progress">In Progress</option>
+                          <option value="Completed">Completed</option>
+                          <option value="Delayed">Delayed</option>
+                        </select>
+                      </div>
                     </div>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.65rem' }}>
+                      <div>
+                        <label className="form-label">Approval Date</label>
+                        <input
+                          type="date"
+                          className="form-input"
+                          value={modalInput.sanctionDate}
+                          onChange={(e) => setModalInput({ ...modalInput, sanctionDate: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <label className="form-label">Start Date</label>
+                        <input
+                          type="date"
+                          className="form-input"
+                          value={modalInput.startDate}
+                          onChange={(e) => setModalInput({ ...modalInput, startDate: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <label className="form-label">Target Completion</label>
+                        <input
+                          type="date"
+                          className="form-input"
+                          value={modalInput.expectedCompletionDate}
+                          onChange={(e) => setModalInput({ ...modalInput, expectedCompletionDate: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+                {actionModal.type === 'progress' && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.65rem' }}>
                     <div>
-                      <label className="form-label">Progress (%)</label>
+                      <label className="form-label">Completion (%)</label>
                       <input
                         type="number"
                         min="0"
@@ -1373,143 +1666,146 @@ const AdminDashboard = () => {
                       />
                     </div>
                     <div>
-                      <label className="form-label">Status</label>
+                      <label className="form-label">Development Status</label>
                       <select
                         className="form-select"
                         value={modalInput.status}
                         onChange={(e) => setModalInput({ ...modalInput, status: e.target.value })}
                       >
                         <option value="In Progress">In Progress</option>
-                        <option value="Completed">Completed</option>
                         <option value="Delayed">Delayed</option>
+                        <option value="Completed">Completed</option>
                       </select>
                     </div>
+                    <div>
+                      <label className="form-label">Target Date</label>
+                      <input
+                        type="date"
+                        className="form-input"
+                        value={modalInput.expectedCompletionDate}
+                        onChange={(e) => setModalInput({ ...modalInput, expectedCompletionDate: e.target.value })}
+                      />
+                    </div>
                   </div>
-                </>
-              )}
-              {actionModal.type === 'progress' && (
+                )}
+                {(actionModal.type === 'material_bill' || actionModal.type === 'verified_bill') && (
+                  <>
+                    <div>
+                      <label className="form-label">Bill / Voucher Title</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder={actionModal.type === 'material_bill' ? 'e.g., Cement & Steel Requirement Bill' : 'e.g., 3rd RA Verified Payment Voucher'}
+                        value={modalInput.billTitle}
+                        onChange={(e) => setModalInput({ ...modalInput, billTitle: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label">Bill Amount (₹ Lakhs)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        required
+                        className="form-input"
+                        placeholder="e.g., 12.5"
+                        value={modalInput.amountLakhs}
+                        onChange={(e) => setModalInput({ ...modalInput, amountLakhs: e.target.value })}
+                      />
+                    </div>
+                  </>
+                )}
+                {actionModal.type === 'certificate' && (
+                  <>
+                    <div>
+                      <label className="form-label">Document / Certificate Type</label>
+                      <select
+                        className="form-select"
+                        value={modalInput.certType}
+                        onChange={(e) => setModalInput({ ...modalInput, certType: e.target.value })}
+                      >
+                        <option value="Sanction Order">Sanction Order</option>
+                        <option value="Quality Inspection Certificate">Quality Inspection Certificate</option>
+                        <option value="Work Completion Certificate">Work Completion Certificate</option>
+                        <option value="Measurement Book (MB) Extract">Measurement Book (MB) Extract</option>
+                        <option value="Tender Award Document">Tender Award Document</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="form-label">Attach Document File (Optional PDF/Image)</label>
+                      <input
+                        type="file"
+                        accept=".pdf,image/*"
+                        className="form-input"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) setModalInput({ ...modalInput, docFileName: file.name });
+                        }}
+                      />
+                    </div>
+                  </>
+                )}
+                {actionModal.type === 'photo' && (
+                  <>
+                    <div>
+                      <label className="form-label">Photo / Evidence Caption</label>
+                      <input
+                        type="text"
+                        required
+                        className="form-input"
+                        placeholder="e.g., Road concreting completed at Ward 4"
+                        value={modalInput.photoCaption}
+                        onChange={(e) => setModalInput({ ...modalInput, photoCaption: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label">Select Photo File (Optional)</label>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="form-input"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              if (typeof reader.result === 'string') {
+                                setModalInput((prev) => ({ ...prev, photoUrl: reader.result }));
+                              }
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label">GPS Coordinates / Location Tag</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={modalInput.gps}
+                        onChange={(e) => setModalInput({ ...modalInput, gps: e.target.value })}
+                      />
+                    </div>
+                  </>
+                )}
                 <div>
-                  <label className="form-label">Completion Percentage (%)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    className="form-input"
-                    value={modalInput.progress}
-                    onChange={(e) => setModalInput({ ...modalInput, progress: e.target.value })}
+                  <label className="form-label">Inspection / Audit Note</label>
+                  <textarea
+                    rows="3"
+                    className="form-textarea"
+                    value={modalInput.note}
+                    onChange={(e) => setModalInput({ ...modalInput, note: e.target.value })}
                   />
                 </div>
-              )}
-              {(actionModal.type === 'material_bill' || actionModal.type === 'verified_bill') && (
-                <>
-                  <div>
-                    <label className="form-label">Bill / Voucher Title</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder={actionModal.type === 'material_bill' ? 'e.g., Cement & Steel Requirement Bill' : 'e.g., 3rd RA Verified Payment Voucher'}
-                      value={modalInput.billTitle}
-                      onChange={(e) => setModalInput({ ...modalInput, billTitle: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label">Bill Amount (₹ Lakhs)</label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      required
-                      className="form-input"
-                      placeholder="e.g., 12.5"
-                      value={modalInput.amountLakhs}
-                      onChange={(e) => setModalInput({ ...modalInput, amountLakhs: e.target.value })}
-                    />
-                  </div>
-                </>
-              )}
-              {actionModal.type === 'certificate' && (
-                <>
-                  <div>
-                    <label className="form-label">Document / Certificate Type</label>
-                    <select
-                      className="form-select"
-                      value={modalInput.certType}
-                      onChange={(e) => setModalInput({ ...modalInput, certType: e.target.value })}
-                    >
-                      <option value="Sanction Order">Sanction Order</option>
-                      <option value="Quality Inspection Certificate">Quality Inspection Certificate</option>
-                      <option value="Work Completion Certificate">Work Completion Certificate</option>
-                      <option value="Measurement Book (MB) Extract">Measurement Book (MB) Extract</option>
-                      <option value="Tender Award Document">Tender Award Document</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="form-label">Attach Document File (Optional PDF/Image)</label>
-                    <input
-                      type="file"
-                      accept=".pdf,image/*"
-                      className="form-input"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) setModalInput({ ...modalInput, docFileName: file.name });
-                      }}
-                    />
-                  </div>
-                </>
-              )}
-              {actionModal.type === 'photo' && (
-                <>
-                  <div>
-                    <label className="form-label">Photo / Evidence Caption</label>
-                    <input
-                      type="text"
-                      required
-                      className="form-input"
-                      placeholder="e.g., Road concreting completed at Ward 4"
-                      value={modalInput.photoCaption}
-                      onChange={(e) => setModalInput({ ...modalInput, photoCaption: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label">Select Photo File (Optional)</label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="form-input"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) setModalInput({ ...modalInput, photoUrl: URL.createObjectURL(file) });
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label">GPS Coordinates / Location Tag</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      value={modalInput.gps}
-                      onChange={(e) => setModalInput({ ...modalInput, gps: e.target.value })}
-                    />
-                  </div>
-                </>
-              )}
-              <div>
-                <label className="form-label">Inspection / Audit Note</label>
-                <textarea
-                  rows="3"
-                  className="form-textarea"
-                  value={modalInput.note}
-                  onChange={(e) => setModalInput({ ...modalInput, note: e.target.value })}
-                />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                <button type="button" className="btn btn-outline" onClick={() => setActionModal(null)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  Save Update
-                </button>
-              </div>
-            </form>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                  <button type="button" className="btn btn-outline" onClick={() => setActionModal(null)}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn btn-primary">
+                    Save Update
+                  </button>
+                </div>
+              </form>
             )}
           </div>
         </div>
@@ -1529,11 +1825,19 @@ const AdminDashboard = () => {
             padding: '1rem',
           }}
         >
-          <div className="card" style={{ maxWidth: '460px', width: '100%', padding: '1.5rem', backgroundColor: '#ffffff' }}>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f294a', marginBottom: '0.75rem' }}>
-              Update Complaint: {selectedComplaint.trackingId}
-            </h3>
-            <form onSubmit={handleUpdateComplaintStatus} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <div className="card" style={{ maxWidth: '520px', width: '100%', padding: '1.65rem', backgroundColor: '#ffffff', boxShadow: '0 20px 50px rgba(15, 23, 42, 0.28)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.75rem', marginBottom: '1rem' }}>
+              <div>
+                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0284c7', textTransform: 'uppercase' }}>Complaint Action &amp; Resolution</div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f294a', margin: 0 }}>
+                  Update Complaint: {selectedComplaint.trackingId}
+                </h3>
+              </div>
+              <button type="button" onClick={() => setSelectedComplaint(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+                <X size={18} color="#64748b" />
+              </button>
+            </div>
+            <form onSubmit={handleUpdateComplaintStatus} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
               <div>
                 <label className="form-label">New Status</label>
                 <select
@@ -1541,46 +1845,51 @@ const AdminDashboard = () => {
                   value={statusUpdate.status}
                   onChange={(e) => setStatusUpdate({ ...statusUpdate, status: e.target.value })}
                 >
+                  <option value="Under Review">Under Review</option>
                   <option value="Site Inspection Scheduled">Site Inspection Scheduled</option>
                   <option value="Under Investigation">Under Investigation</option>
+                  <option value="Action Taken">Action Taken</option>
                   <option value="Resolved">Resolved</option>
                 </select>
               </div>
               <div>
-                <label className="form-label">Action Taken / Remarks</label>
+                <label className="form-label">Action Taken / Official Inspection Remarks</label>
                 <textarea
-                  rows="2"
+                  rows="3"
                   className="form-textarea"
+                  placeholder="Enter field inspection findings, penalty levied, or rectification action taken..."
                   value={statusUpdate.actionTaken}
                   onChange={(e) => setStatusUpdate({ ...statusUpdate, actionTaken: e.target.value })}
                 />
               </div>
-              <div>
-                <label className="form-label">Attach Work Done / Rectification Photo</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g., rectification-site-photo.jpg"
-                  value={statusUpdate.rectificationPhoto}
-                  onChange={(e) => setStatusUpdate({ ...statusUpdate, rectificationPhoto: e.target.value })}
-                />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label className="form-label">Work Done / Rectification Photo</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="rectification-site-photo.jpg"
+                    value={statusUpdate.rectificationPhoto}
+                    onChange={(e) => setStatusUpdate({ ...statusUpdate, rectificationPhoto: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Clearance Certificate Ref.</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Clearance-Cert-2026-09.pdf"
+                    value={statusUpdate.clearanceCertificate}
+                    onChange={(e) => setStatusUpdate({ ...statusUpdate, clearanceCertificate: e.target.value })}
+                  />
+                </div>
               </div>
-              <div>
-                <label className="form-label">Attach Verified Clearance Certificate</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g., Clearance-Cert-2026-09.pdf"
-                  value={statusUpdate.clearanceCertificate}
-                  onChange={(e) => setStatusUpdate({ ...statusUpdate, clearanceCertificate: e.target.value })}
-                />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
                 <button type="button" className="btn btn-outline" onClick={() => setSelectedComplaint(null)}>
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary">
-                  Update Complaint
+                  Save &amp; Update Complaint
                 </button>
               </div>
             </form>

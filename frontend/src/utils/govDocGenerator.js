@@ -203,13 +203,26 @@ export function buildOfficialGovRecords(project) {
   const utilized = Number(project?.utilizedLakhs || 0);
   const budget = Number(project?.budgetLakhs || 100);
   const effectiveSpend = utilized > 0 ? utilized : Math.round(budget * 0.45 * 10) / 10;
-  const inspectionDate = project?.lastInspection || '2026-12-01';
-  const districtLabel = project?.districtName || 'Belagavi';
-  const distCode = districtLabel.slice(0, 3).toUpperCase();
   const progressPct = Number(project?.progress || 0);
   const isCompleted = progressPct >= 100 || project?.status === 'Completed';
+  const isDelayed = project?.status === 'Delayed';
   const isInspected = Boolean(project?.lastInspection) || progressPct > 0;
 
+  const sanctionDate =
+    project?.sanctionDate ||
+    (isCompleted ? '2024-11-20' : isDelayed ? '2025-04-10' : '2025-07-15');
+  const startDate =
+    project?.startDate ||
+    (isCompleted ? '2024-12-15' : isDelayed ? '2025-05-01' : '2025-08-01');
+  const expectedCompletionDate =
+    project?.expectedCompletionDate ||
+    (isCompleted ? '2026-05-31' : isDelayed ? '2026-09-30' : '2027-03-31');
+  const actualCompletionDate =
+    project?.actualCompletionDate || (isCompleted ? '2026-06-10' : '');
+  const inspectionDate = project?.lastInspection || (isCompleted ? actualCompletionDate : '2026-12-02');
+
+  const districtLabel = project?.districtName || 'Belagavi';
+  const distCode = districtLabel.slice(0, 3).toUpperCase();
   const ra1Amount = Math.round(effectiveSpend * 0.58 * 10) / 10;
   const ra2Amount = Math.round((effectiveSpend - ra1Amount) * 10) / 10;
   const mat1Amount = Math.round(effectiveSpend * 0.34 * 10) / 10;
@@ -285,8 +298,8 @@ export function buildOfficialGovRecords(project) {
       title: `Government Work Order & Expenditure Sanction (${project?.sanctionOrder || codeBase})`,
       issuedBy: `${meta.officerTitle}, ${meta.division}, ${districtLabel}`,
       digitalSeal: 'System Generated & Authorized • e-Procurement Govt. of Karnataka',
-      uploadedAt: '2026-08-12',
-      note: `Confirms government approval of the project, accepted tender, and estimated expenditure of Rs. ${toIndianRupees(budget)}/-`,
+      uploadedAt: sanctionDate,
+      note: `Confirms government approval on ${sanctionDate}, start date ${startDate}, target completion ${expectedCompletionDate}, and outlay Rs. ${toIndianRupees(budget)}/-`,
       status: 'WORK ORDER ISSUED',
       kind: 'certificate',
       docTemplate: 'work_order',
@@ -329,8 +342,8 @@ export function buildOfficialGovRecords(project) {
       title: `Final Work Completion Certificate (100% Sanctioned Plan)`,
       issuedBy: `${meta.officerTitle}, ${meta.name}, ${districtLabel}`,
       digitalSeal: 'Physically Completed & Defect-Free • Handover Approved',
-      uploadedAt: inspectionDate,
-      note: `Certifies physical completion on ${inspectionDate} strictly according to sanctioned plan and agreement specifications.`,
+      uploadedAt: actualCompletionDate || inspectionDate,
+      note: `Certifies physical completion on ${actualCompletionDate || inspectionDate} strictly according to sanctioned plan and agreement specifications.`,
       status: 'COMPLETED • CERTIFIED',
       kind: 'certificate',
       docTemplate: 'completion',

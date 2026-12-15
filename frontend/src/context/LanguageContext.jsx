@@ -432,6 +432,10 @@ export const LanguageProvider = ({ children }) => {
     return localStorage.getItem('mahitsetu_language') || 'en';
   });
   const [fontSizeOffset, setFontSizeOffset] = useState(0); // -2, 0, +2
+  const [zoomLevel, setZoomLevel] = useState(() => {
+    const saved = Number(localStorage.getItem('mahitsetu_zoom'));
+    return Number.isFinite(saved) && saved >= 60 && saved <= 150 ? saved : 100;
+  });
   const [highContrast, setHighContrast] = useState(false);
 
   useEffect(() => {
@@ -443,6 +447,11 @@ export const LanguageProvider = ({ children }) => {
     const root = document.documentElement;
     root.style.fontSize = `${16 + fontSizeOffset}px`;
   }, [fontSizeOffset]);
+
+  useEffect(() => {
+    localStorage.setItem('mahitsetu_zoom', String(zoomLevel));
+    document.documentElement.style.zoom = zoomLevel === 100 ? '' : `${zoomLevel}%`;
+  }, [zoomLevel]);
 
   useEffect(() => {
     if (highContrast) {
@@ -499,6 +508,18 @@ export const LanguageProvider = ({ children }) => {
     setFontSizeOffset(0);
   };
 
+  const zoomIn = () => {
+    setZoomLevel((prev) => Math.min(prev + 10, 150));
+  };
+
+  const zoomOut = () => {
+    setZoomLevel((prev) => Math.max(prev - 10, 60));
+  };
+
+  const resetZoom = () => {
+    setZoomLevel(100);
+  };
+
   const toggleHighContrast = () => {
     setHighContrast((prev) => !prev);
   };
@@ -513,6 +534,10 @@ export const LanguageProvider = ({ children }) => {
         increaseFontSize,
         decreaseFontSize,
         resetFontSize,
+        zoomLevel,
+        zoomIn,
+        zoomOut,
+        resetZoom,
         highContrast,
         toggleHighContrast,
       }}

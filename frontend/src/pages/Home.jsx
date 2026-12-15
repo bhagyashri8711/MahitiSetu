@@ -333,7 +333,7 @@ const Home = () => {
           >
             <span style={{ fontWeight: 700, color: '#f59e0b' }}>Trending Searches:</span>
             {[
-              { label: 'Belagavi Smart Ring Road', dept: 'KA-PWD' },
+              { label: 'Hubballi-Dharwad BRTS', dept: 'KA-PWD' },
               { label: 'BIMS Super-Specialty Hospital', dept: 'KA-HLTH' },
               { label: 'Samagra Shiksha Smart Schools', dept: 'KA-EDU' },
               { label: 'Malaprabha Right Bank Canal', dept: 'KA-WRD' },

@@ -222,7 +222,32 @@ export const syncService = {
           certificates: p.certificates || govDocs.certificates,
         };
         const ov = overrides[p.id];
-        return ov ? { ...mergedBase, ...ov } : mergedBase;
+        const merged = ov ? { ...mergedBase, ...ov } : mergedBase;
+        const budgetLakhs = Number(merged.budgetLakhs || 0);
+        const utilizedLakhs = Number(merged.utilizedLakhs || 0);
+        const tenderLakhs =
+          merged.tenderLakhs !== undefined && merged.tenderLakhs !== ''
+            ? Number(merged.tenderLakhs)
+            : Math.round(budgetLakhs * 0.95 * 10) / 10;
+        const remainingLakhs = Math.max(0, Math.round((budgetLakhs - utilizedLakhs) * 10) / 10);
+        const isCompleted = merged.status === 'Completed' || Number(merged.progress || 0) >= 100;
+        const isDelayed = merged.status === 'Delayed';
+        return {
+          ...merged,
+          tenderLakhs,
+          remainingLakhs,
+          sanctionDate:
+            merged.sanctionDate ||
+            (isCompleted ? '2024-11-15' : isDelayed ? '2025-04-10' : '2025-08-15'),
+          startDate:
+            merged.startDate ||
+            (isCompleted ? '2024-12-10' : isDelayed ? '2025-05-01' : '2025-09-01'),
+          expectedCompletionDate:
+            merged.expectedCompletionDate ||
+            (isCompleted ? '2026-06-30' : isDelayed ? '2026-09-30' : '2027-02-28'),
+          actualCompletionDate:
+            merged.actualCompletionDate || (isCompleted ? '2026-11-28' : ''),
+        };
       });
   },
 

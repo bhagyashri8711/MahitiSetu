@@ -447,6 +447,26 @@ const Projects = () => {
                   </Link>
                 </h3>
 
+                {project.photoUpdates && project.photoUpdates[0]?.imageUrl && (
+                  <Link
+                    to={`/projects/${project._id}`}
+                    style={{
+                      display: 'block',
+                      height: '155px',
+                      borderRadius: '8px',
+                      overflow: 'hidden',
+                      marginBottom: '0.85rem',
+                      border: '1px solid #cbd5e1',
+                    }}
+                  >
+                    <img
+                      src={project.photoUpdates[0].imageUrl}
+                      alt={project.photoUpdates[0].caption || project.title}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                  </Link>
+                )}
+
                 <p style={{ fontSize: '0.875rem', color: '#475569', marginBottom: '1.25rem', lineHeight: 1.5 }}>
                   {project.description?.substring(0, 150)}...
                 </p>
@@ -455,38 +475,56 @@ const Projects = () => {
                   style={{
                     display: 'grid',
                     gridTemplateColumns: '1fr 1fr',
-                    gap: '0.75rem',
-                    fontSize: '0.85rem',
-                    marginBottom: '1.25rem',
+                    gap: '0.6rem',
+                    fontSize: '0.82rem',
+                    marginBottom: '1.1rem',
+                    backgroundColor: '#f8fafc',
+                    padding: '0.75rem',
+                    borderRadius: '8px',
+                    border: '1px solid #e2e8f0',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#334155' }}>
-                    <MapPin size={16} color="var(--primary)" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#334155' }}>
+                    <MapPin size={15} color="var(--primary)" />
                     <strong>
                       {project.location?.district}, {project.location?.state}
                     </strong>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#047857', fontWeight: 700 }}>
-                    <IndianRupee size={16} color="#10b981" />
-                    <span>₹{(project.sanctionedBudget / 10000000).toFixed(2)} Cr</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#64748b', fontSize: '0.8rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#64748b' }}>
                     <Building2 size={15} />
-                    <span>{project.department?.code || 'PWD'}</span>
+                    <span>{project.department?.code || 'PWD'} &bull; Photos: {project.photoUpdates?.length || 0}</span>
                   </div>
-                  <div style={{ color: '#475569', fontSize: '0.8rem' }}>
+                  <div style={{ color: '#0f294a' }}>
+                    Allocated: <strong>₹{(project.sanctionedBudget / 10000000).toFixed(2)} Cr</strong>
+                  </div>
+                  <div style={{ color: '#6d28d9' }}>
+                    Tender: <strong>₹{((project.contractor?.awardedAmount || project.sanctionedBudget) / 10000000).toFixed(2)} Cr</strong>
+                  </div>
+                  <div style={{ color: '#047857' }}>
                     Spent: <strong>₹{(project.spentBudget / 10000000).toFixed(2)} Cr</strong>
+                  </div>
+                  <div style={{ color: '#b45309' }}>
+                    Balance: <strong>₹{(Math.max(0, (project.sanctionedBudget || 0) - (project.spentBudget || 0)) / 10000000).toFixed(2)} Cr</strong>
                   </div>
                 </div>
 
-                {/* Progress Bar */}
+                {/* Progress Bar & Timeline */}
                 <div style={{ marginBottom: '1rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.3rem' }}>
-                    <span>Physical Progress</span>
-                    <span>{project.overallProgress}%</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.3rem', flexWrap: 'wrap', gap: '0.25rem' }}>
+                    <span>Physical Progress: {project.overallProgress}%</span>
+                    <span style={{ color: project.status === 'Delayed' ? '#dc2626' : '#64748b', fontWeight: 600 }}>
+                      {project.status === 'Delayed' ? '⚠ Delayed • ' : ''}
+                      Target: {project.expectedCompletionDate ? new Date(project.expectedCompletionDate).toLocaleDateString() : 'N/A'}
+                    </span>
                   </div>
                   <div className="progress-bar-bg">
-                    <div className="progress-bar-fill" style={{ width: `${project.overallProgress}%` }}></div>
+                    <div
+                      className="progress-bar-fill"
+                      style={{
+                        width: `${project.overallProgress}%`,
+                        background: project.status === 'Delayed' ? '#dc2626' : 'var(--primary)',
+                      }}
+                    ></div>
                   </div>
                 </div>
               </div>

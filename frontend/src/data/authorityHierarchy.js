@@ -195,12 +195,88 @@ export function resolveUserDepartmentId(user) {
   return '';
 }
 
+export const DEPT_SITE_PHOTOS = {
+  PWD: '/images/sites/pwd_highway_flyover.jpg',
+  RDPR: '/images/sites/rdpr_rural_jjm_road.jpg',
+  HEALTH: '/images/sites/health_hospital_wing.jpg',
+  FAMILY_WELFARE: '/images/sites/family_welfare_phc.jpg',
+  EDUCATION: '/images/sites/education_smart_school.jpg',
+  WATER: '/images/sites/water_canal_irrigation.jpg',
+  AGRICULTURE: '/images/sites/agriculture_cold_storage.jpg',
+};
+
+export function getDefaultPhotosForProject(project) {
+  const deptId = project?.department || 'PWD';
+  const primaryUrl =
+    deptId === 'PWD' && /brts|skywalk|transit|taluk/i.test(project?.title || '')
+      ? '/images/sites/pwd_brts_corridor.jpg'
+      : DEPT_SITE_PHOTOS[deptId] || DEPT_SITE_PHOTOS.PWD;
+  const secondaryUrl =
+    deptId === 'PWD'
+      ? '/images/sites/pwd_brts_corridor.jpg'
+      : deptId === 'WATER'
+      ? '/documents/evidence_canal_leakage.svg'
+      : '/documents/govt_inspection_report_belagavi.svg';
+  const dateStr = project?.lastInspection || '2026-12-02';
+  const distName = project?.districtName || 'Belagavi';
+  return [
+    {
+      id: `PHO-${project?.id || 'KA'}-1`,
+      caption: `Site Progress Photo (${distName}) — ${project?.title || 'Development Work'}`,
+      gps: '15.8497° N, 74.4977° E',
+      uploadedAt: dateStr,
+      url: primaryUrl,
+    },
+    {
+      id: `PHO-${project?.id || 'KA'}-2`,
+      caption: `Quality & Inspection Verification Plate — ${project?.id || 'KA-WORK'}`,
+      gps: '15.8512° N, 74.5014° E',
+      uploadedAt: dateStr,
+      url: secondaryUrl,
+    },
+  ];
+}
+
 export function getProjectsForJurisdiction({ departmentId, districtId, talukaId, gramPanchayatId }) {
   const attachDocs = (items) =>
     items.map((p) => {
-      const govDocs = buildOfficialGovRecords(p);
-      return {
+      const budgetLakhs = Number(p.budgetLakhs || 0);
+      const utilizedLakhs = Number(p.utilizedLakhs || 0);
+      const tenderLakhs =
+        p.tenderLakhs !== undefined
+          ? Number(p.tenderLakhs)
+          : Math.round(budgetLakhs * 0.95 * 10) / 10;
+      const remainingLakhs = Math.max(0, Math.round((budgetLakhs - utilizedLakhs) * 10) / 10);
+      const isCompleted = p.status === 'Completed' || Number(p.progress || 0) >= 100;
+      const isDelayed = p.status === 'Delayed';
+
+      // Maintain at least 12-18 months gap between start date and stipulated target completion date
+      const sanctionDate =
+        p.sanctionDate ||
+        (isCompleted ? '2024-11-15' : isDelayed ? '2025-04-10' : '2025-08-15');
+      const startDate =
+        p.startDate ||
+        (isCompleted ? '2024-12-10' : isDelayed ? '2025-05-01' : '2025-09-01');
+      const expectedCompletionDate =
+        p.expectedCompletionDate ||
+        (isCompleted ? '2026-06-30' : isDelayed ? '2026-09-30' : '2027-02-28');
+      const actualCompletionDate =
+        p.actualCompletionDate || (isCompleted ? '2026-11-28' : '');
+
+      const enriched = {
         ...p,
+        tenderLakhs,
+        remainingLakhs,
+        sanctionDate,
+        startDate,
+        expectedCompletionDate,
+        actualCompletionDate,
+      };
+      const govDocs = buildOfficialGovRecords(enriched);
+
+      return {
+        ...enriched,
+        photos: p.photos || getDefaultPhotosForProject(enriched),
         verifiedBills: p.verifiedBills || govDocs.verifiedBills,
         materialBills: p.materialBills || govDocs.materialBills,
         certificates: p.certificates || govDocs.certificates,

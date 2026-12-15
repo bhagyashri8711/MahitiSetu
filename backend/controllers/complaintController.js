@@ -1,5 +1,7 @@
+const mongoose = require('mongoose');
 const Complaint = require('../models/Complaint');
 const Project = require('../models/Project');
+const Department = require('../models/Department');
 const AuditLog = require('../models/AuditLog');
 const { dummyComplaints } = require('../data/dummyData');
 const { sendResponse } = require('../utils/apiResponse');
@@ -27,7 +29,10 @@ const fileComplaint = async (req, res, next) => {
 
     const {
       projectId,
+      projectCode,
+      projectTitle,
       departmentId,
+      departmentCode,
       citizenName,
       citizenEmail,
       citizenPhone,
@@ -42,8 +47,32 @@ const fileComplaint = async (req, res, next) => {
       district,
     } = req.body;
 
-    // Verify project exists
-    const project = await Project.findById(projectId);
+    // Resolve associated project by ObjectId, projectCode, title, or department fallback
+    let project = null;
+    if (projectId && mongoose.Types.ObjectId.isValid(projectId)) {
+      project = await Project.findById(projectId);
+    }
+    if (!project && (projectCode || projectId)) {
+      const codeLookup = String(projectCode || projectId).trim().toUpperCase();
+      project = await Project.findOne({ projectCode: codeLookup });
+    }
+    if (!project && projectTitle) {
+      const escaped = String(projectTitle).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      project = await Project.findOne({ title: new RegExp(escaped, 'i') });
+    }
+    if (!project && (departmentCode || district)) {
+      let deptDoc = null;
+      if (departmentCode) {
+        deptDoc = await Department.findOne({ code: new RegExp(departmentCode, 'i') });
+      }
+      const fallbackQuery = {};
+      if (deptDoc) fallbackQuery.department = deptDoc._id;
+      if (district) fallbackQuery['location.district'] = new RegExp(district, 'i');
+      project = (await Project.findOne(fallbackQuery)) || (deptDoc ? await Project.findOne({ department: deptDoc._id }) : null);
+    }
+    if (!project) {
+      project = await Project.findOne();
+    }
     if (!project) {
       return sendResponse(res, 404, 'Associated public project not found');
     }
@@ -64,7 +93,7 @@ const fileComplaint = async (req, res, next) => {
 
     const complaint = await Complaint.create({
       trackingId,
-      project: projectId,
+      project: project._id,
       department: departmentId || project.department,
       citizen: req.user ? req.user._id : null,
       citizenContact: {
@@ -313,6 +342,14 @@ const updateComplaintStatus = async (req, res, next) => {
     const complaint = await Complaint.findById(id);
     if (!complaint) {
       return sendResponse(res, 404, 'Complaint not found');
+    }
+
+    // Department-level RBAC check for officials
+    if (req.user && req.user.role === 'official' && req.user.department) {
+      const userDeptId = String(req.user.department._id || req.user.department);
+      if (String(complaint.department) !== userDeptId) {
+        return sendResponse(res, 403, 'Access denied: Officials can only update complaints belonging to their assigned department.');
+      }
     }
 
     if (status) complaint.status = status;

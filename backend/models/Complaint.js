@@ -103,6 +103,7 @@ const complaintSchema = new mongoose.Schema(
         'Submitted',
         'Under Review',
         'Site Inspection Scheduled',
+        'Under Investigation',
         'Clarification Requested',
         'Action Taken',
         'Resolved',

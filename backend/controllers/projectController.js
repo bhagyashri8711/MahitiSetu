@@ -169,7 +169,16 @@ const getProjectById = async (req, res, next) => {
 // @access  Private (Official / Admin)
 const createProject = async (req, res, next) => {
   try {
-    const projectData = req.body;
+    const projectData = { ...req.body };
+
+    // Department-level RBAC: officials can only create works inside their assigned department
+    if (req.user && req.user.role === 'official' && req.user.department) {
+      const userDeptId = String(req.user.department._id || req.user.department);
+      if (projectData.department && String(projectData.department) !== userDeptId) {
+        return sendResponse(res, 403, 'Access denied: Officials can only create projects under their assigned department.');
+      }
+      projectData.department = userDeptId;
+    }
 
     // Auto-generate Project Code if not supplied
     if (!projectData.projectCode) {
@@ -206,6 +215,13 @@ const updateProject = async (req, res, next) => {
       return sendResponse(res, 404, 'Project not found');
     }
 
+    if (req.user && req.user.role === 'official' && req.user.department) {
+      const userDeptId = String(req.user.department._id || req.user.department);
+      if (String(project.department) !== userDeptId) {
+        return sendResponse(res, 403, 'Access denied: Officials can only update projects belonging to their assigned department.');
+      }
+    }
+
     const originalData = { ...project.toObject() };
     const updatedProject = await Project.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
@@ -239,6 +255,13 @@ const uploadProjectPhotos = async (req, res, next) => {
       return sendResponse(res, 404, 'Project not found');
     }
 
+    if (req.user && req.user.role === 'official' && req.user.department) {
+      const userDeptId = String(req.user.department._id || req.user.department);
+      if (String(project.department) !== userDeptId) {
+        return sendResponse(res, 403, 'Access denied: Officials can only upload photos for their assigned department.');
+      }
+    }
+
     if (!req.files || req.files.length === 0) {
       return sendResponse(res, 400, 'No photos uploaded');
     }
@@ -254,6 +277,16 @@ const uploadProjectPhotos = async (req, res, next) => {
 
     project.photoUpdates.push(...newPhotos);
     await project.save();
+
+    await AuditLog.create({
+      performedBy: req.user._id,
+      action: 'UPLOAD_SITE_PHOTO',
+      entityType: 'Project',
+      entityId: project._id,
+      changes: { addedCount: newPhotos.length },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
 
     return sendResponse(res, 200, 'Project site photos uploaded successfully', project.photoUpdates);
   } catch (error) {
@@ -271,6 +304,13 @@ const uploadProjectDocuments = async (req, res, next) => {
       return sendResponse(res, 404, 'Project not found');
     }
 
+    if (req.user && req.user.role === 'official' && req.user.department) {
+      const userDeptId = String(req.user.department._id || req.user.department);
+      if (String(project.department) !== userDeptId) {
+        return sendResponse(res, 403, 'Access denied: Officials can only upload documents for their assigned department.');
+      }
+    }
+
     if (!req.files || req.files.length === 0) {
       return sendResponse(res, 400, 'No document files provided');
     }
@@ -284,6 +324,16 @@ const uploadProjectDocuments = async (req, res, next) => {
 
     project.documents.push(...newDocs);
     await project.save();
+
+    await AuditLog.create({
+      performedBy: req.user._id,
+      action: 'UPLOAD_PROJECT_DOCUMENT',
+      entityType: 'Project',
+      entityId: project._id,
+      changes: { addedCount: newDocs.length, titles: newDocs.map((d) => d.title) },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
 
     return sendResponse(res, 200, 'Sanction / tender documents uploaded successfully', project.documents);
   } catch (error) {

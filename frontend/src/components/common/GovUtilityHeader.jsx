@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLanguage, LANGUAGES } from '../../context/LanguageContext';
-import { Calendar, Globe, Eye, Contrast, Type } from 'lucide-react';
+import { Calendar, Globe, Contrast, ZoomIn, ZoomOut } from 'lucide-react';
 
 const GovUtilityHeader = () => {
   const {
@@ -10,6 +10,10 @@ const GovUtilityHeader = () => {
     increaseFontSize,
     decreaseFontSize,
     resetFontSize,
+    zoomLevel,
+    zoomIn,
+    zoomOut,
+    resetZoom,
     highContrast,
     toggleHighContrast,
   } = useLanguage();
@@ -104,6 +108,60 @@ const GovUtilityHeader = () => {
             >
               <Calendar size={13} color="#38bdf8" />
               <span>{currentDateTime}</span>
+            </div>
+
+            {/* Page Zoom In / Out Controls */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', backgroundColor: '#0f172a', padding: '0.15rem 0.4rem', borderRadius: '4px' }}>
+              <button
+                type="button"
+                onClick={zoomOut}
+                title="Zoom Out Page"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: zoomLevel <= 60 ? '#64748b' : '#ffffff',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '0 0.2rem',
+                }}
+              >
+                <ZoomOut size={13} />
+              </button>
+              <button
+                type="button"
+                onClick={resetZoom}
+                title="Reset Page Zoom to 100%"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#38bdf8',
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                  fontSize: '0.72rem',
+                  minWidth: '34px',
+                  textAlign: 'center',
+                  padding: 0,
+                }}
+              >
+                {zoomLevel}%
+              </button>
+              <button
+                type="button"
+                onClick={zoomIn}
+                title="Zoom In Page"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: zoomLevel >= 150 ? '#64748b' : '#ffffff',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '0 0.2rem',
+                }}
+              >
+                <ZoomIn size={13} />
+              </button>
             </div>
 
             {/* Font Size Adjusters (A- | A | A+) */}

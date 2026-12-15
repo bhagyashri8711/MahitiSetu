@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Building2,
   MapPin,
@@ -19,8 +20,10 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { AUTHORITY_DEPARTMENTS, JURISDICTION_HIERARCHY } from '../data/authorityHierarchy';
+import { AUTHORITY_DEPARTMENTS, JURISDICTION_HIERARCHY, getDefaultPhotosForProject } from '../data/authorityHierarchy';
 import { syncService } from '../services/syncService';
+import { complaintService } from '../services/complaintService';
+import { detectProjectDiscrepancies } from '../utils/discrepancyDetector';
 import GovDocPreviewModal from '../components/common/GovDocPreviewModal';
 
 const ISSUE_TYPES = [
@@ -42,7 +45,8 @@ const VotingCitizenDashboard = () => {
   // Modals: 'photos' | 'bills' | 'contractor' | 'report'
   const [activeModal, setActiveModal] = useState(null);
   const [reportStep, setReportStep] = useState(1);
-  const [reportData, setReportData] = useState({ issueType: '', photoName: '', note: '' });
+  const [reportData, setReportData] = useState({ issueType: '', photoName: '', photoFile: null, note: '' });
+  const [reportSubmitting, setReportSubmitting] = useState(false);
   const [reportSuccess, setReportSuccess] = useState(null);
   const [previewDoc, setPreviewDoc] = useState(null);
 
@@ -97,21 +101,67 @@ const VotingCitizenDashboard = () => {
   const openReportModal = (project) => {
     setActiveModal({ type: 'report', project });
     setReportStep(1);
-    setReportData({ issueType: '', photoName: '', note: '' });
+    setReportData({ issueType: '', photoName: '', photoFile: null, note: '' });
     setReportSuccess(null);
   };
 
-  const handleSubmitReport = (e) => {
+  const mapIssueToCategory = (issueId) => {
+    if (issueId === 'money') return 'Fund Misappropriation Discrepancy';
+    if (issueId === 'quality') return 'Substandard Material Used';
+    if (issueId === 'delay') return 'Severe Delay in Execution';
+    if (issueId === 'water') return 'Public Safety Hazard';
+    return 'Other';
+  };
+
+  const handleSubmitReport = async (e) => {
     e.preventDefault();
     if (!activeModal?.project) return;
+    setReportSubmitting(true);
+
+    const p = activeModal.project;
     const issueLabel = ISSUE_TYPES.find((i) => i.id === reportData.issueType)?.label || 'Citizen Issue';
+    const subjectText = `${issueLabel} — ${p.title}`;
+    const descText =
+      (reportData.note || '').trim().length >= 10
+        ? reportData.note.trim()
+        : `Citizen discrepancy report (${issueLabel}) filed for ${p.title} at ${selectedGP?.name || selectedTaluk?.name || selectedDistrict?.name}.`;
+
+    let finalTrackingId = '';
+    try {
+      const formData = new FormData();
+      formData.append('projectId', p.id);
+      formData.append('projectCode', p.id);
+      formData.append('projectTitle', p.title);
+      formData.append('departmentCode', selectedDept?.code || p.department || 'PWD');
+      formData.append('category', mapIssueToCategory(reportData.issueType));
+      formData.append('subject', subjectText);
+      formData.append('description', descText);
+      formData.append('citizenName', user?.name || 'Voting Citizen');
+      formData.append('citizenEmail', user?.email || '');
+      formData.append('citizenPhone', user?.phone || '');
+      formData.append('state', 'Karnataka');
+      formData.append('district', selectedDistrict?.name || 'Belagavi');
+      formData.append('landmark', `${selectedDistrict?.name || ''}${selectedTaluk ? ' > ' + selectedTaluk.name : ''}${selectedGP ? ' > ' + selectedGP.name : ''}`);
+      if (reportData.photoFile) {
+        formData.append('evidence', reportData.photoFile);
+      }
+      const res = await complaintService.fileComplaint(formData);
+      if (res.data?.trackingId) {
+        finalTrackingId = res.data.trackingId;
+      }
+    } catch {
+      // Fallback to local sync store if backend offline
+    }
+
     const created = syncService.addCitizenComplaint({
-      title: `${issueLabel} — ${activeModal.project.title}`,
-      description: reportData.note || `Reported by citizen at ${selectedGP?.name || selectedTaluk?.name || selectedDistrict?.name}`,
-      projectId: activeModal.project.id,
+      trackingId: finalTrackingId || undefined,
+      title: subjectText,
+      description: descText,
+      projectId: p.id,
       location: `${selectedDistrict?.name || ''}${selectedTaluk ? ' > ' + selectedTaluk.name : ''}${selectedGP ? ' > ' + selectedGP.name : ''}`,
     });
-    setReportSuccess(created.trackingId);
+    setReportSubmitting(false);
+    setReportSuccess(finalTrackingId || created.trackingId);
   };
 
   // ============================================================================
@@ -384,6 +434,8 @@ const VotingCitizenDashboard = () => {
           const st = getSimpleStatus(p.status);
           const StatusIcon = st.icon;
           const spentPct = p.budgetLakhs > 0 ? Math.round((p.utilizedLakhs / p.budgetLakhs) * 100) : 0;
+          const tenderLakhs = p.tenderLakhs ?? Math.round((p.budgetLakhs || 0) * 0.95 * 10) / 10;
+          const remainingLakhs = p.remainingLakhs ?? Math.max(0, Math.round(((p.budgetLakhs || 0) - (p.utilizedLakhs || 0)) * 10) / 10);
 
           return (
             <div key={p.id} className="card" style={{ padding: '1.4rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -407,33 +459,102 @@ const VotingCitizenDashboard = () => {
                   <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>{p.id}</span>
                 </div>
 
-                <h3 style={{ fontSize: '1.12rem', fontWeight: 800, color: '#0f294a', marginBottom: '0.75rem', lineHeight: 1.35 }}>
+                <h3 style={{ fontSize: '1.12rem', fontWeight: 800, color: '#0f294a', marginBottom: '0.65rem', lineHeight: 1.35 }}>
                   {p.title}
                 </h3>
 
-                {/* Plain English Money & Progress Box */}
+                {/* Site Photo Preview */}
+                {(() => {
+                  const previewPhoto = (p.photos && p.photos[0]) || getDefaultPhotosForProject(p)[0];
+                  return (
+                    <div
+                      onClick={() => setActiveModal({ type: 'photos', project: p })}
+                      style={{
+                        position: 'relative',
+                        height: '145px',
+                        borderRadius: '0.55rem',
+                        overflow: 'hidden',
+                        marginBottom: '0.8rem',
+                        border: '1px solid #cbd5e1',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <img
+                        src={previewPhoto.url}
+                        alt={previewPhoto.caption}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                      <div
+                        style={{
+                          position: 'absolute',
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          padding: '0.35rem 0.6rem',
+                          background: 'linear-gradient(transparent, rgba(15, 23, 42, 0.82))',
+                          color: '#ffffff',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <span>📍 {previewPhoto.gps || 'Geotagged Site'}</span>
+                        <span>📷 {p.photos?.length || 1} Photo(s)</span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Financial Transparency & Progress Box */}
                 <div style={{ backgroundColor: '#f8fafc', padding: '0.9rem', borderRadius: '0.6rem', border: '1px solid #e2e8f0', marginBottom: '0.9rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', marginBottom: '0.4rem' }}>
-                    <span style={{ color: '#475569' }}>Total Money Approved:</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem', marginBottom: '0.3rem' }}>
+                    <span style={{ color: '#475569' }}>Fund Allocated:</span>
                     <strong style={{ color: '#0f294a' }}>{formatMoney(p.budgetLakhs)}</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', marginBottom: '0.6rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem', marginBottom: '0.3rem' }}>
+                    <span style={{ color: '#475569' }}>Tender / Contract Value:</span>
+                    <strong style={{ color: '#6d28d9' }}>{formatMoney(tenderLakhs)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem', marginBottom: '0.3rem' }}>
                     <span style={{ color: '#475569' }}>Money Spent:</span>
                     <strong style={{ color: '#15803d' }}>{formatMoney(p.utilizedLakhs)} ({spentPct}%)</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem', marginBottom: '0.6rem', paddingBottom: '0.45rem', borderBottom: '1px dashed #cbd5e1' }}>
+                    <span style={{ color: '#475569' }}>Remaining Balance:</span>
+                    <strong style={{ color: '#b45309' }}>{formatMoney(remainingLakhs)}</strong>
                   </div>
 
                   <div style={{ fontSize: '0.84rem', color: '#475569', marginBottom: '0.3rem', display: 'flex', justifyContent: 'space-between' }}>
                     <span>Work Completed %</span>
-                    <strong style={{ color: '#0284c7' }}>{p.progress}%</strong>
+                    <strong style={{ color: p.status === 'Delayed' ? '#dc2626' : '#0284c7' }}>{p.progress}%</strong>
                   </div>
-                  <div style={{ height: '8px', backgroundColor: '#e2e8f0', borderRadius: '9999px', overflow: 'hidden' }}>
-                    <div style={{ width: `${p.progress}%`, height: '100%', backgroundColor: '#0284c7' }} />
+                  <div style={{ height: '8px', backgroundColor: '#e2e8f0', borderRadius: '9999px', overflow: 'hidden', marginBottom: '0.45rem' }}>
+                    <div style={{ width: `${p.progress}%`, height: '100%', backgroundColor: p.status === 'Delayed' ? '#dc2626' : '#0284c7' }} />
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.73rem', color: '#64748b', flexWrap: 'wrap', gap: '0.25rem' }}>
+                    <span>Approved: {p.sanctionDate || '2025-08-15'}</span>
+                    <span>Start: {p.startDate || '2025-09-01'}</span>
+                    <span>Target: <strong>{p.expectedCompletionDate || '2027-02-28'}</strong></span>
+                    {p.actualCompletionDate && <span>Completed: <strong>{p.actualCompletionDate}</strong></span>}
                   </div>
                 </div>
 
-                <div style={{ fontSize: '0.88rem', color: '#334155', marginBottom: '0.9rem' }}>
+                <div style={{ fontSize: '0.88rem', color: '#334155', marginBottom: '0.7rem' }}>
                   <strong>Contractor Name:</strong> {p.contractor}
                 </div>
+
+                {(() => {
+                  const mismatches = detectProjectDiscrepancies(p);
+                  if (mismatches.length === 0) return null;
+                  return (
+                    <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '0.5rem', padding: '0.55rem 0.7rem', marginBottom: '0.85rem', fontSize: '0.78rem', color: '#991b1b' }}>
+                      <strong><ShieldAlert size={13} style={{ display: 'inline', verticalAlign: '-2px' }} /> Audit Alert ({mismatches.length}):</strong>{' '}
+                      {mismatches[0].detail}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Clear Icon Buttons */}
@@ -443,7 +564,7 @@ const VotingCitizenDashboard = () => {
                   style={{ fontSize: '0.78rem', padding: '0.45rem 0.6rem', justifyContent: 'center' }}
                   onClick={() => setActiveModal({ type: 'photos', project: p })}
                 >
-                  <Camera size={15} /> Geotagged Photos
+                  <Camera size={15} /> Geotagged Photos ({p.photos?.length || 1})
                 </button>
                 <button
                   className="btn btn-outline"
@@ -509,12 +630,15 @@ const VotingCitizenDashboard = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 {(activeModal.project.photos && activeModal.project.photos.length > 0
                   ? activeModal.project.photos
-                  : [{ id: 'default-1', caption: 'Latest site inspection photo', uploadedAt: activeModal.project.lastInspection, url: 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=800&q=80' }]
+                  : getDefaultPhotosForProject(activeModal.project)
                 ).map((ph) => (
                   <div key={ph.id} style={{ border: '1px solid #e2e8f0', borderRadius: '0.5rem', overflow: 'hidden' }}>
-                    <img src={ph.url} alt={ph.caption} style={{ width: '100%', height: '190px', objectFit: 'cover' }} />
+                    <img src={ph.url} alt={ph.caption} style={{ width: '100%', height: '190px', objectFit: 'cover', backgroundColor: '#f8fafc' }} />
                     <div style={{ padding: '0.6rem 0.8rem', fontSize: '0.82rem', color: '#334155' }}>
-                      <strong>{ph.caption}</strong> • Uploaded: {ph.uploadedAt}
+                      <div><strong>{ph.caption}</strong></div>
+                      <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '0.15rem' }}>
+                        {ph.gps ? `GPS: ${ph.gps} • ` : ''}Uploaded: {ph.uploadedAt}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -663,7 +787,9 @@ const VotingCitizenDashboard = () => {
                 <div><strong>Contractor Name:</strong> {activeModal.project.contractor}</div>
                 <div><strong>Sanction Order No:</strong> {activeModal.project.sanctionOrder}</div>
                 <div><strong>Total Money Approved:</strong> {formatMoney(activeModal.project.budgetLakhs)}</div>
+                <div><strong>Tender / Contract Amount:</strong> {formatMoney(activeModal.project.tenderLakhs ?? activeModal.project.budgetLakhs)}</div>
                 <div><strong>Money Spent So Far:</strong> {formatMoney(activeModal.project.utilizedLakhs)}</div>
+                <div><strong>Remaining Balance:</strong> {formatMoney(activeModal.project.remainingLakhs ?? Math.max(0, (activeModal.project.budgetLakhs || 0) - (activeModal.project.utilizedLakhs || 0)))}</div>
               </div>
             )}
 
@@ -677,9 +803,14 @@ const VotingCitizenDashboard = () => {
                   </h4>
                   <p style={{ fontSize: '0.88rem', color: '#475569', marginBottom: '1rem' }}>
                     Your Tracking Number: <strong>{reportSuccess}</strong><br />
-                    The Department Officer can see this immediately.
+                    Saved to the portal registry. Both the Department Officer and Track Complaint page can view it immediately.
                   </p>
-                  <button className="btn btn-primary" onClick={() => setActiveModal(null)}>Done</button>
+                  <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+                    <Link to={`/track-complaint?id=${reportSuccess}`} className="btn btn-primary">
+                      Track Complaint Now
+                    </Link>
+                    <button className="btn btn-outline" onClick={() => setActiveModal(null)}>Done</button>
+                  </div>
                 </div>
               ) : (
                 <form onSubmit={handleSubmitReport}>
@@ -742,9 +873,12 @@ const VotingCitizenDashboard = () => {
                         <Upload size={16} /> {reportData.photoName || 'Take / Upload Photo (Optional)'}
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/*,.pdf"
                           style={{ display: 'none' }}
-                          onChange={(e) => setReportData({ ...reportData, photoName: e.target.files?.[0]?.name || 'photo.jpg' })}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0] || null;
+                            setReportData({ ...reportData, photoName: file?.name || '', photoFile: file });
+                          }}
                         />
                       </label>
                       <textarea
@@ -756,8 +890,8 @@ const VotingCitizenDashboard = () => {
                       />
                       <div style={{ display: 'flex', gap: '0.5rem' }}>
                         <button type="button" className="btn btn-outline" onClick={() => setReportStep(1)}>Back</button>
-                        <button type="submit" className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }}>
-                          Step 3: Submit Problem
+                        <button type="submit" disabled={reportSubmitting} className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }}>
+                          {reportSubmitting ? 'Submitting...' : 'Step 3: Submit Problem'}
                         </button>
                       </div>
                     </div>

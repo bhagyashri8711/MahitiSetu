@@ -1,5 +1,5 @@
-import React from 'react';
-import { X, Printer } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, Printer, ZoomIn, ZoomOut } from 'lucide-react';
 import { getDeptMeta, toIndianRupees } from '../../utils/govDocGenerator';
 
 const AshokaEmblemSmall = () => (
@@ -40,6 +40,7 @@ const QrStampBox = ({ code }) => (
 );
 
 const GovDocPreviewModal = ({ doc, project, onClose }) => {
+  const [docZoom, setDocZoom] = useState(100);
   if (!doc || !project) return null;
 
   const deptMeta = getDeptMeta(project.department);
@@ -63,6 +64,36 @@ const GovDocPreviewModal = ({ doc, project, onClose }) => {
   const utilizedRupees = toIndianRupees(utilizedLakhs);
   const unspentRupees = toIndianRupees(unspentLakhs);
   const securityDepositRupees = toIndianRupees(Math.round(budgetLakhs * 0.05 * 10) / 10);
+
+  const formatDocDate = (val) => {
+    if (!val) return '';
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return String(val);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}.${mm}.${yyyy}`;
+  };
+
+  const isCompletedProj = project.status === 'Completed' || Number(project.progress || 0) >= 100;
+  const isDelayedProj = project.status === 'Delayed';
+  const rawSanctionDate =
+    project.sanctionDate ||
+    (isCompletedProj ? '2024-11-20' : isDelayedProj ? '2025-04-10' : '2025-07-15');
+  const rawStartDate =
+    project.startDate ||
+    (isCompletedProj ? '2024-12-15' : isDelayedProj ? '2025-05-01' : '2025-08-01');
+  const rawTargetDate =
+    project.expectedCompletionDate ||
+    (isCompletedProj ? '2026-05-31' : isDelayedProj ? '2026-09-30' : '2027-03-31');
+  const rawActualDate =
+    project.actualCompletionDate || (isCompletedProj ? '2026-06-10' : doc.uploadedAt || project.lastInspection);
+
+  const sanctionDateStr = formatDocDate(rawSanctionDate);
+  const startDateStr = formatDocDate(rawStartDate);
+  const targetDateStr = formatDocDate(rawTargetDate);
+  const actualDateStr = formatDocDate(rawActualDate);
+  const docDateStr = formatDocDate(doc.uploadedAt || project.lastInspection || rawSanctionDate);
 
   const paperStyle = {
     fontFamily: '"Times New Roman", Times, Georgia, serif',
@@ -125,7 +156,7 @@ const GovDocPreviewModal = ({ doc, project, onClose }) => {
               <td style={{ border: '1px solid #111827', padding: '0.28rem', verticalAlign: 'top', fontSize: '0.62rem' }}>
                 <div style={{ borderBottom: '1px solid #111827', paddingBottom: '0.2rem', marginBottom: '0.2rem', textAlign: 'center' }}>
                   <strong>{project.sanctionOrder}</strong><br />
-                  Dt. 12-08-2026 &bull; <strong>{project.id}</strong>
+                  Dt. {sanctionDateStr} &bull; <strong>{project.id}</strong>
                 </div>
                 <div style={{ textAlign: 'center', fontWeight: 700, marginBottom: '0.1rem' }}>Bill No. &amp; Period</div>
                 {(doc.billRefs || [`KHJ2/${deptMeta.code}/2026-RA01`]).map((ref, i) => (
@@ -197,7 +228,7 @@ const GovDocPreviewModal = ({ doc, project, onClose }) => {
           </div>
           <div style={{ textAlign: 'right', fontSize: '0.59rem', width: '26%' }}>
             <div>Tel: 0831-2405678</div>
-            <div>Date: <strong>{doc.uploadedAt || '2026-08-12'}</strong></div>
+            <div>Date: <strong>{sanctionDateStr}</strong></div>
           </div>
         </div>
 
@@ -224,8 +255,9 @@ const GovDocPreviewModal = ({ doc, project, onClose }) => {
                 Reference :-
               </td>
               <td style={{ border: '1px solid #111827', padding: '0.22rem 0.35rem' }}>
-                1) Sanction Order: <strong>{project.sanctionOrder}</strong> dt. {doc.uploadedAt || '12-08-2026'}<br />
-                2) e-Proc Tender: eProc/{deptMeta.code}/{project.id} &bull; Scrutiny: {deptMeta.superTitle}
+                1) Approval / Sanction: <strong>{project.sanctionOrder}</strong> dt. {sanctionDateStr}<br />
+                2) Start Date: <strong>{startDateStr}</strong> &bull; Target Completion: <strong>{targetDateStr}</strong><br />
+                3) e-Proc Tender: eProc/{deptMeta.code}/{project.id} &bull; Scrutiny: {deptMeta.superTitle}
               </td>
             </tr>
           </tbody>
@@ -358,10 +390,10 @@ const GovDocPreviewModal = ({ doc, project, onClose }) => {
               ['Agreement / Sanction No.', project.sanctionOrder],
               ['Name of the executing agency', project.contractor],
               ['Sanctioned Cost / Expenditure', `Rs. ${budgetRupees}/- (Utilized: Rs. ${utilizedRupees}/-)`],
-              ['Date of issue of work order', '12.08.2026'],
-              ['Date of start (Stipulated)', '25.08.2026'],
-              ['Date of completion (Stipulated)', '30.12.2026'],
-              ['Actual date of completion', doc.uploadedAt || project.lastInspection],
+              ['Date of approval / work order', sanctionDateStr],
+              ['Date of start (Stipulated)', startDateStr],
+              ['Target date of completion', targetDateStr],
+              ['Actual date of completion', actualDateStr],
             ].map(([label, val], idx) => (
               <tr key={idx}>
                 <td style={{ padding: '0.16rem 0.3rem 0.16rem 0', width: '42%', verticalAlign: 'top', fontWeight: 600 }}>
@@ -377,7 +409,7 @@ const GovDocPreviewModal = ({ doc, project, onClose }) => {
         </table>
 
         <p style={{ textAlign: 'justify', margin: '0' }}>
-          This is certified that the work has been physically completed on dt. <strong>{doc.uploadedAt || project.lastInspection}</strong>{' '}
+          This is certified that the work has been physically completed on dt. <strong>{actualDateStr}</strong>{' '}
           according to its sanctioned plan, approved drawings, and technical specifications, and that no defects are
           apparent and the contractor has cleared the site of all scaffolding, surplus materials, rubbish, and debris
           upon which the work was executed for public utilization.
@@ -564,7 +596,33 @@ const GovDocPreviewModal = ({ doc, project, onClose }) => {
           }}
         >
           <span style={{ fontSize: '0.82rem', fontWeight: 800 }}>{titleLabel}</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: '5px', padding: '0.18rem 0.4rem' }}>
+              <button
+                type="button"
+                onClick={() => setDocZoom((z) => Math.max(70, z - 10))}
+                title="Zoom Out Document"
+                style={{ background: 'none', border: 'none', color: '#ffffff', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', padding: '0.1rem' }}
+              >
+                <ZoomOut size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setDocZoom(100)}
+                title="Reset Zoom"
+                style={{ background: 'none', border: 'none', color: '#fde68a', cursor: 'pointer', fontSize: '0.72rem', fontWeight: 700, minWidth: '34px' }}
+              >
+                {docZoom}%
+              </button>
+              <button
+                type="button"
+                onClick={() => setDocZoom((z) => Math.min(150, z + 10))}
+                title="Zoom In Document"
+                style={{ background: 'none', border: 'none', color: '#ffffff', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', padding: '0.1rem' }}
+              >
+                <ZoomIn size={14} />
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => window.print()}
@@ -594,7 +652,7 @@ const GovDocPreviewModal = ({ doc, project, onClose }) => {
           </div>
         </div>
 
-        <div style={{ border: '1px solid #cbd5e1', margin: '0.45rem', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
+        <div style={{ border: '1px solid #cbd5e1', margin: '0.45rem', boxShadow: '0 1px 4px rgba(0,0,0,0.05)', zoom: `${docZoom}%` }}>
           {template === 'gfr12c'
             ? renderGFR12C()
             : template === 'work_order'

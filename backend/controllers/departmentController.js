@@ -1,15 +1,17 @@
 const Department = require('../models/Department');
 const Project = require('../models/Project');
-const { dummyDepartments, dummyProjects } = require('../data/dummyData');
+const Complaint = require('../models/Complaint');
+const { dummyDepartments, dummyProjects, dummyComplaints } = require('../data/dummyData');
 const { sendResponse } = require('../utils/apiResponse');
 
-// @desc    Get all government departments with budget statistics and active project count
+// @desc    Get all government departments with real budget, project, and complaint counts
 // @route   GET /api/departments
 // @access  Public
 const getDepartments = async (req, res, next) => {
   try {
     const { search, category } = req.query;
     let departments = [];
+    let isFromDb = false;
 
     try {
       const query = { isActive: true };
@@ -21,13 +23,36 @@ const getDepartments = async (req, res, next) => {
         ];
       }
 
-      departments = await Department.find(query).sort({ annualBudget: -1 });
+      const dbDepts = await Department.find(query).sort({ annualBudget: -1 }).lean();
+      if (dbDepts.length > 0) {
+        isFromDb = true;
+        departments = await Promise.all(
+          dbDepts.map(async (dept) => {
+            const [projectCount, totalComplaints, resolvedComplaints] = await Promise.all([
+              Project.countDocuments({ department: dept._id }),
+              Complaint.countDocuments({ department: dept._id }),
+              Complaint.countDocuments({
+                department: dept._id,
+                status: { $in: ['Resolved', 'Action Taken'] },
+              }),
+            ]);
+
+            return {
+              ...dept,
+              activeProjectsCount: projectCount,
+              totalComplaintsCount: totalComplaints,
+              resolvedComplaintsCount: resolvedComplaints,
+            };
+          })
+        );
+      }
     } catch (dbErr) {
       departments = [];
+      isFromDb = false;
     }
 
-    // Fallback to rich dummy dataset if DB is empty or disconnected
-    if (departments.length === 0) {
+    // Fallback to dummy dataset if DB is empty or disconnected (computed from actual dummy arrays)
+    if (!isFromDb && departments.length === 0) {
       let filtered = [...dummyDepartments];
 
       if (search) {
@@ -48,7 +73,29 @@ const getDepartments = async (req, res, next) => {
         );
       }
 
-      departments = filtered;
+      departments = filtered.map((d) => {
+        const activeProjectsCount = dummyProjects.filter(
+          (p) => p.department?._id === d._id || p.department?.code === d.code
+        ).length;
+        const deptComps = dummyComplaints.filter(
+          (c) => c.department?._id === d._id || c.department?.code === d.code
+        );
+        const resolvedComplaintsCount = deptComps.filter(
+          (c) => c.status === 'Resolved' || c.status === 'Action Taken'
+        ).length;
+        return {
+          ...d,
+          activeProjectsCount,
+          totalComplaintsCount: deptComps.length,
+          resolvedComplaintsCount,
+        };
+      });
+    }
+
+    if (isFromDb && category && category !== 'All') {
+      departments = departments.filter(
+        (d) => d.category && d.category.toLowerCase() === category.toLowerCase()
+      );
     }
 
     return sendResponse(

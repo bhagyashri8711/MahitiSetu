@@ -116,10 +116,16 @@ const Departments = () => {
     setSearchParams(params);
   };
 
-  // Aggregated totals
+  // Aggregated totals computed strictly from loaded department records
   const totalBudgetSum = departments.reduce((acc, d) => acc + (d.annualBudget || 0), 0);
   const totalSpentSum = departments.reduce((acc, d) => acc + (d.budgetSpent || 0), 0);
-  const totalProjectsSum = departments.reduce((acc, d) => acc + (d.activeProjectsCount || 0), 0);
+  const totalProjectsSum = departments.reduce((acc, d) => acc + Number(d.activeProjectsCount ?? 0), 0);
+  const totalComplaintsSum = departments.reduce((acc, d) => acc + Number(d.totalComplaintsCount ?? 0), 0);
+  const totalResolvedSum = departments.reduce((acc, d) => acc + Number(d.resolvedComplaintsCount ?? 0), 0);
+  const resolutionRateLabel =
+    totalComplaintsSum > 0
+      ? `${Math.round((totalResolvedSum / totalComplaintsSum) * 100)}% Resolved`
+      : 'No Complaints';
 
   return (
     <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem' }}>
@@ -191,9 +197,9 @@ const Departments = () => {
               Active Development Works
             </div>
             <div style={{ fontSize: '2rem', fontWeight: 800, color: '#f59e0b', marginTop: '0.2rem' }}>
-              {totalProjectsSum}+ Works
+              {totalProjectsSum} Works
             </div>
-            <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>Tracked in live public registry</div>
+            <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>Exact count in live public registry</div>
           </div>
 
           <div>
@@ -201,9 +207,11 @@ const Departments = () => {
               Citizen Discrepancy Audits
             </div>
             <div style={{ fontSize: '2rem', fontWeight: 800, color: '#34d399', marginTop: '0.2rem' }}>
-              94.2% Resolved
+              {resolutionRateLabel}
             </div>
-            <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>Third-party quality verified</div>
+            <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+              {totalResolvedSum} of {totalComplaintsSum} complaint(s) actioned
+            </div>
           </div>
         </div>
       </div>
@@ -380,14 +388,16 @@ const Departments = () => {
                     <div style={{ background: '#ffffff', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '0.65rem 0.75rem' }}>
                       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>ACTIVE WORKS</div>
                       <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--secondary)' }}>
-                        {dept.activeProjectsCount || 6} Projects
+                        {Number(dept.activeProjectsCount ?? 0)} {Number(dept.activeProjectsCount ?? 0) === 1 ? 'Project' : 'Projects'}
                       </div>
                     </div>
 
                     <div style={{ background: '#ffffff', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '0.65rem 0.75rem' }}>
                       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>COMPLAINT ACTION</div>
-                      <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#10b981' }}>
-                        {dept.resolvedComplaintsCount || 40}+ Resolved
+                      <div style={{ fontSize: '1.15rem', fontWeight: 800, color: Number(dept.resolvedComplaintsCount ?? 0) > 0 ? '#10b981' : '#64748b' }}>
+                        {Number(dept.totalComplaintsCount ?? 0) > 0
+                          ? `${Number(dept.resolvedComplaintsCount ?? 0)}/${Number(dept.totalComplaintsCount ?? 0)} Actioned`
+                          : '0 Complaints'}
                       </div>
                     </div>
                   </div>
@@ -417,7 +427,7 @@ const Departments = () => {
                     className="btn btn-primary"
                     style={{ fontSize: '0.825rem', padding: '0.55rem 0.85rem', justifyContent: 'center' }}
                   >
-                    Explore Projects ({dept.activeProjectsCount || 6}) &rarr;
+                    Explore Projects ({Number(dept.activeProjectsCount ?? 0)}) &rarr;
                   </Link>
 
                   <Link

@@ -205,32 +205,80 @@ export const DEPT_SITE_PHOTOS = {
   AGRICULTURE: '/images/sites/agriculture_cold_storage.jpg',
 };
 
+const DEPT_SECONDARY_SITE_PHOTOS = {
+  PWD: '/images/sites/pwd_brts_corridor.jpg',
+  RDPR: '/images/sites/water_canal_irrigation.jpg',
+  HEALTH: '/images/sites/family_welfare_phc.jpg',
+  FAMILY_WELFARE: '/images/sites/health_hospital_wing.jpg',
+  EDUCATION: '/documents/govt_inspection_report_belagavi.svg',
+  WATER: '/documents/evidence_canal_leakage.svg',
+  AGRICULTURE: '/images/sites/water_canal_irrigation.jpg',
+};
+
+const getProjectCoords = (project, extraShift = 0) => {
+  const seed = `${project?.id || 'KA'}-${project?.districtId || 'belagavi'}`;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) % 10000;
+  }
+  const latOffset = ((hash % 90) - 45) * 0.0011 + extraShift * 0.0024;
+  const lngOffset = (((Math.floor(hash / 7)) % 90) - 45) * 0.0011 + extraShift * 0.0019;
+  const lat = (15.8497 + latOffset).toFixed(4);
+  const lng = (74.4977 + lngOffset).toFixed(4);
+  return `${lat}° N, ${lng}° E`;
+};
+
 export function getDefaultPhotosForProject(project) {
   const deptId = project?.department || 'PWD';
-  const primaryUrl =
-    deptId === 'PWD' && /brts|skywalk|transit|taluk/i.test(project?.title || '')
-      ? '/images/sites/pwd_brts_corridor.jpg'
-      : DEPT_SITE_PHOTOS[deptId] || DEPT_SITE_PHOTOS.PWD;
-  const secondaryUrl =
-    deptId === 'PWD'
-      ? '/images/sites/pwd_brts_corridor.jpg'
-      : deptId === 'WATER'
-      ? '/documents/evidence_canal_leakage.svg'
-      : '/documents/govt_inspection_report_belagavi.svg';
+  const idStr = String(project?.id || '');
+  const isSecondary =
+    /DIST-02|GP-02|-02$/i.test(idStr) ||
+    project?.status === 'Delayed' ||
+    Boolean(project?.discrepancyFlag);
+
+  const primaryUrl = isSecondary
+    ? DEPT_SECONDARY_SITE_PHOTOS[deptId] || '/images/sites/pwd_brts_corridor.jpg'
+    : DEPT_SITE_PHOTOS[deptId] || DEPT_SITE_PHOTOS.PWD;
+
+  let secondaryUrl;
+  if (deptId === 'WATER' && primaryUrl !== '/documents/evidence_canal_leakage.svg') {
+    secondaryUrl = '/documents/evidence_canal_leakage.svg';
+  } else if (
+    (deptId === 'PWD' || deptId === 'RDPR') &&
+    (project?.status === 'Delayed' || project?.discrepancyFlag)
+  ) {
+    secondaryUrl = '/documents/evidence_road_cracks_belagavi.svg';
+  } else if (primaryUrl !== '/documents/govt_inspection_report_belagavi.svg') {
+    secondaryUrl = '/documents/govt_inspection_report_belagavi.svg';
+  } else {
+    secondaryUrl = '/documents/govt_sanction_order_karnataka.svg';
+  }
+
   const dateStr = project?.lastInspection || '2026-12-02';
   const distName = project?.districtName || 'Belagavi';
+  const primaryCaption =
+    project?.status === 'Delayed' || project?.discrepancyFlag
+      ? `Site Inspection & Arterial Upgrade Photo (${distName}) — ${project?.title || 'Development Work'}`
+      : `Site Progress Photo (${distName}) — ${project?.title || 'Development Work'}`;
+  const secondaryCaption =
+    secondaryUrl === '/documents/evidence_road_cracks_belagavi.svg'
+      ? `Flagged Pavement Quality & Material Verification Plate — ${project?.id || 'KA-WORK'}`
+      : secondaryUrl === '/documents/evidence_canal_leakage.svg'
+      ? `Canal Lining Inspection & Structural Evidence Plate — ${project?.id || 'KA-WORK'}`
+      : `Quality & Inspection Verification Plate — ${project?.id || 'KA-WORK'}`;
+
   return [
     {
       id: `PHO-${project?.id || 'KA'}-1`,
-      caption: `Site Progress Photo (${distName}) — ${project?.title || 'Development Work'}`,
-      gps: '15.8497° N, 74.4977° E',
+      caption: primaryCaption,
+      gps: getProjectCoords(project, 0),
       uploadedAt: dateStr,
       url: primaryUrl,
     },
     {
       id: `PHO-${project?.id || 'KA'}-2`,
-      caption: `Quality & Inspection Verification Plate — ${project?.id || 'KA-WORK'}`,
-      gps: '15.8512° N, 74.5014° E',
+      caption: secondaryCaption,
+      gps: getProjectCoords(project, 1),
       uploadedAt: dateStr,
       url: secondaryUrl,
     },

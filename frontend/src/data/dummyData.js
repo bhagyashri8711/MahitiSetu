@@ -233,11 +233,6 @@ export const dummyProjects = [
         imageUrl: '/images/sites/health_hospital_wing.jpg',
         uploadedAt: '2026-06-10',
       },
-      {
-        caption: 'BIMS Super-Specialty Hospital handover & quality inspection report',
-        imageUrl: '/documents/govt_inspection_report_belagavi.svg',
-        uploadedAt: '2026-06-12',
-      },
     ],
   },
 
@@ -462,11 +457,6 @@ export const dummyProjects = [
         caption: 'Malaprabha Right Bank Canal concrete embankment & sluice gate modernization at Saundatti',
         imageUrl: '/images/sites/water_canal_irrigation.jpg',
         uploadedAt: '2026-11-28',
-      },
-      {
-        caption: 'Inspection plate of canal retaining wall audit at Saundatti',
-        imageUrl: '/documents/evidence_canal_leakage.svg',
-        uploadedAt: '2026-08-16',
       },
     ],
   },

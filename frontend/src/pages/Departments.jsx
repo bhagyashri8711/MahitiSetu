@@ -53,6 +53,7 @@ const CATEGORIES = [
   { key: 'Infrastructure & PWD', label: 'Infrastructure & PWD', icon: HardHat },
   { key: 'Water Resources', label: 'Water Resources', icon: Droplets },
   { key: 'Rural Development', label: 'Rural Development', icon: Trees },
+  { key: 'Agriculture', label: 'Agriculture', icon: Sparkles },
 ];
 
 const Departments = () => {
@@ -62,12 +63,12 @@ const Departments = () => {
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'All');
   const [loading, setLoading] = useState(false);
 
-  const fetchDepartments = async () => {
+  const fetchDepartments = async (searchVal, categoryVal) => {
     setLoading(true);
     try {
       const res = await departmentService.getAll({
-        search,
-        category: selectedCategory !== 'All' ? selectedCategory : undefined,
+        search: searchVal || undefined,
+        category: categoryVal && categoryVal !== 'All' ? categoryVal : undefined,
       });
       if (res.data) {
         setDepartments(res.data);
@@ -75,8 +76,8 @@ const Departments = () => {
     } catch (err) {
       // Fallback local filter
       let filtered = [...dummyDepartments];
-      if (search) {
-        const s = search.toLowerCase();
+      if (searchVal) {
+        const s = searchVal.toLowerCase();
         filtered = filtered.filter(
           (d) =>
             d.name.toLowerCase().includes(s) ||
@@ -85,9 +86,9 @@ const Departments = () => {
             (d.category && d.category.toLowerCase().includes(s))
         );
       }
-      if (selectedCategory !== 'All') {
+      if (categoryVal && categoryVal !== 'All') {
         filtered = filtered.filter(
-          (d) => d.category && d.category.toLowerCase() === selectedCategory.toLowerCase()
+          (d) => d.category && d.category.toLowerCase() === categoryVal.toLowerCase()
         );
       }
       setDepartments(filtered);
@@ -97,21 +98,26 @@ const Departments = () => {
   };
 
   useEffect(() => {
-    fetchDepartments();
+    const qSearch = searchParams.get('search') || '';
+    const qCat = searchParams.get('category') || 'All';
+    setSearch(qSearch);
+    setSelectedCategory(qCat);
+    fetchDepartments(qSearch, qCat);
   }, [searchParams]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     const params = {};
     if (search.trim()) params.search = search.trim();
-    if (selectedCategory !== 'All') params.category = selectedCategory;
+    if (selectedCategory !== 'All' && !search.trim()) params.category = selectedCategory;
     setSearchParams(params);
   };
 
   const handleCategoryClick = (catKey) => {
     setSelectedCategory(catKey);
+    // Clear text search when clicking a sector pill so previous search doesn't hide matching departments
+    setSearch('');
     const params = {};
-    if (search.trim()) params.search = search.trim();
     if (catKey !== 'All') params.category = catKey;
     setSearchParams(params);
   };

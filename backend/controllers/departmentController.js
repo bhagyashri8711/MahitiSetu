@@ -4,6 +4,16 @@ const Complaint = require('../models/Complaint');
 const { dummyDepartments, dummyProjects, dummyComplaints } = require('../data/dummyData');
 const { sendResponse } = require('../utils/apiResponse');
 
+const CODE_TO_CATEGORY = {
+  'KA-PWD': 'Infrastructure & PWD',
+  'KA-HLTH': 'Healthcare',
+  'KA-FW': 'Family Welfare',
+  'KA-EDU': 'Education',
+  'KA-WRD': 'Water Resources',
+  'KA-RDPR': 'Rural Development',
+  'KA-AGRI': 'Agriculture',
+};
+
 // @desc    Get all government departments with real budget, project, and complaint counts
 // @route   GET /api/departments
 // @access  Public
@@ -20,6 +30,7 @@ const getDepartments = async (req, res, next) => {
           { name: { $regex: search, $options: 'i' } },
           { code: { $regex: search, $options: 'i' } },
           { ministry: { $regex: search, $options: 'i' } },
+          { category: { $regex: search, $options: 'i' } },
         ];
       }
 
@@ -39,6 +50,7 @@ const getDepartments = async (req, res, next) => {
 
             return {
               ...dept,
+              category: dept.category || CODE_TO_CATEGORY[dept.code] || 'Line Department',
               activeProjectsCount: projectCount,
               totalComplaintsCount: totalComplaints,
               resolvedComplaintsCount: resolvedComplaints,

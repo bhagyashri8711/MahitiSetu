@@ -32,57 +32,62 @@ const GovLeftSidebar = ({ isOpen, onClose }) => {
     return location.pathname === base && !location.search;
   };
 
-  const navItems = [
-    {
-      to: isCitizen ? '/citizen-dashboard' : '/admin',
-      label: isCitizen ? t('myCitizenAudit') : t('officerDashboard'),
-      icon: isCitizen ? Vote : Building2,
-      highlight: true,
-      badge: isCitizen ? t('voterBadge') : t('officialBadge'),
-    },
-    {
-      to: '/home',
-      label: t('navHome'),
-      icon: Home,
-    },
-    {
-      to: '/projects',
-      label: t('navProjects'),
-      icon: Search,
-    },
-    {
-      to: '/departments',
-      label: t('navDepartments'),
-      icon: Building2,
-    },
-    {
-      to: '/transparency',
-      label: t('navAudits'),
-      icon: BarChart3,
-    },
-    ...(isOfficer
-      ? [
-          {
-            to: '/admin?tab=complaints',
-            label: t('navReceivedComplaints'),
-            icon: AlertCircle,
-            alertColor: '#f59e0b',
-          },
-        ]
-      : [
-          {
-            to: '/file-complaint',
-            label: t('navFileComplaint'),
-            icon: AlertCircle,
-            alertColor: '#ef4444',
-          },
-        ]),
-    {
-      to: '/track-complaint',
-      label: t('navTrackComplaint'),
-      icon: FileText,
-    },
-  ];
+  const navItems = isOfficer
+    ? [
+        {
+          to: '/admin',
+          label: t('officerDashboard'),
+          icon: Building2,
+          highlight: true,
+          badge: t('officialBadge'),
+        },
+        {
+          to: '/admin?tab=complaints',
+          label: t('navReceivedComplaints'),
+          icon: AlertCircle,
+          alertColor: '#f59e0b',
+        },
+      ]
+    : [
+        {
+          to: '/citizen-dashboard',
+          label: t('myCitizenAudit'),
+          icon: Vote,
+          highlight: true,
+          badge: t('voterBadge'),
+        },
+        {
+          to: '/home',
+          label: t('navHome'),
+          icon: Home,
+        },
+        {
+          to: '/projects',
+          label: t('navProjects'),
+          icon: Search,
+        },
+        {
+          to: '/departments',
+          label: t('navDepartments'),
+          icon: Building2,
+        },
+        {
+          to: '/transparency',
+          label: t('navAudits'),
+          icon: BarChart3,
+        },
+        {
+          to: '/file-complaint',
+          label: t('navFileComplaint'),
+          icon: AlertCircle,
+          alertColor: '#ef4444',
+        },
+        {
+          to: '/track-complaint',
+          label: t('navTrackComplaint'),
+          icon: FileText,
+        },
+      ];
 
   const cleanUserName = user?.name?.replace(/\s*\([^)]*\)/g, '').trim() || user?.name || 'User';
 

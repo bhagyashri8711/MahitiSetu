@@ -397,7 +397,7 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
   if (gp) {
     return attachDocs([
       {
-        id: `PRJ-${codePrefix}-${departmentId}-GP-01`,
+        id: `PRJ-${codePrefix}-${departmentId}-${gp.id.toUpperCase()}-01`,
         title: tpl.gp(gp.name),
         department: departmentId,
         districtId,
@@ -418,7 +418,7 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
         auditNotes: 'Site inspection completed; material quality verified.',
       },
       {
-        id: `PRJ-${codePrefix}-${departmentId}-GP-02`,
+        id: `PRJ-${codePrefix}-${departmentId}-${gp.id.toUpperCase()}-02`,
         title: `${gp.name.replace(' Gram Panchayat', '')} Community Hall & Drainage Repair`,
         department: departmentId,
         districtId,
@@ -444,7 +444,7 @@ export function getProjectsForJurisdiction({ departmentId, districtId, talukaId,
   if (taluk) {
     return attachDocs([
       {
-        id: `PRJ-${codePrefix}-${departmentId}-TLK-01`,
+        id: `PRJ-${codePrefix}-${departmentId}-${taluk.id.toUpperCase()}-01`,
         title: tpl.taluka(taluk.name),
         department: departmentId,
         districtId,
